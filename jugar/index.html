@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" class="gemBoot">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Gemitas · El tesoro de Coco</title><meta name="theme-color" content="#311355"><link rel="icon" href="gema.svg">
+<style>html.gemBoot:before{content:"Gemitas!";position:fixed;inset:0;display:grid;place-items:center;z-index:2147483647;color:white;font:italic 1000 clamp(42px,12vw,80px) system-ui;text-shadow:0 4px #db206b,0 8px #70137d;background:radial-gradient(ellipse,#603798,#19113e 75%)}</style><title>Gemitas · El tesoro de Coco</title><meta name="theme-color" content="#311355"><link rel="icon" href="gema.svg">
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box}video[playsinline]:not([controls]){pointer-events:none}video[playsinline]::-webkit-media-controls-start-playback-button{display:none!important}
 body{margin:0;background:linear-gradient(#9672ee,#f5abdc 52%,#ffdec6);color:#542575;font: bold 16px "Trebuchet MS",sans-serif;min-height:100svh;display:grid;place-items:center;user-select:none}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
 .scene{position:fixed;inset:0;width:100%;height:100%;z-index:-1;opacity:0}
@@ -372,7 +372,7 @@ button:focus-visible{outline:3px solid #41185a;outline-offset:4px}
 #outfits{display:grid;grid-auto-rows:max-content;gap:10px;grid-template-columns:1fr 1fr}
 #home #outfits button{font-size:15px;padding:6px;min-height:52px}
 #outfits span{display:block;font-size:12px}
-#modelDog svg{width:100%;height:min(30svh,225px);display:block;filter:drop-shadow(0 6px 6px #69347833)}
+#modelDog .wardrobeArt{width:100%;height:min(30svh,225px);display:block;filter:drop-shadow(0 6px 6px #69347833)}
 #wonStars{color:#ffcb27;text-shadow:0 3px #d46725;-webkit-text-stroke:1px #dc871b;line-height:1.15}
 #moves{font-weight:bold;font-size:max(11px,.32em)}
 #home #outcome #summary{white-space:pre-line}
@@ -486,7 +486,7 @@ button:focus-visible{outline:3px solid #41185a;outline-offset:4px}
 #home #quest #journey{font-size:14px}
 #outfits>b{grid-column:1/-1;font-size:16px;color:#752e94}
 #home #wardrobe{gap:9px}
-#modelDog svg{height:min(23svh,185px)}
+#modelDog .wardrobeArt{height:min(23svh,185px)}
 #outfits{padding:2px 3px 9px;max-height:43svh;overflow:auto}
 #home #outfits button{font-size:14px}
 #atlas:not(.aurora) .northern,#atlas.aurora .tropical{display:none}
@@ -687,8 +687,8 @@ body:has(#game:not([hidden])) #veil{background:linear-gradient(130deg,#27145047,
 #home #welcome #adventure{min-height:56px;display:flex;flex-wrap:nowrap;font-size:clamp(16px,1.8vw,20px);gap:8px;padding:6px 12px}
 #home #welcome #adventure svg{width:26px;height:26px}
 #starCount{font-size:13px;background:#06585da6;color:#ffed93;padding:5px 8px;white-space:nowrap;letter-spacing:0}
-#home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton){display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:9px 11px;font-size:14px;min-height:61px;text-align:left;background:linear-gradient(135deg,#ffffff19,#ffffff0c);border:1px solid #e4d7ff32;border-radius:15px;box-shadow:inset 0 1px 0 #ffffff10}
-#home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton) svg{width:30px;height:30px;flex-shrink:0;padding:5px;border-radius:10px;background:linear-gradient(var(--top),var(--base))}
+#home #welcome button#help,#home #welcome button#levels,#home #welcome button#scores,#home #welcome button#settings,#home #welcome button#album,#home #welcome button#vaultButton{display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:9px 11px;font-size:14px;min-height:61px;text-align:left;background:linear-gradient(135deg,#ffffff19,#ffffff0c);border:1px solid #e4d7ff32;border-radius:15px;box-shadow:inset 0 1px 0 #ffffff10}
+#home #welcome button#help svg,#home #welcome button#levels svg,#home #welcome button#scores svg,#home #welcome button#settings svg,#home #welcome button#album svg,#home #welcome button#vaultButton svg{width:30px;height:30px;flex-shrink:0;padding:5px;border-radius:10px;background:linear-gradient(var(--top),var(--base))}
 #home #welcome #saveNotice{padding:5px;color:#6b2542}
 #game #progressWarning{position:fixed;top:env(safe-area-inset-top,0);left:50%;transform:translateX(-50%);z-index:90;pointer-events:none;background:#421433;color:#fff4af;padding:3px 8px;border-radius:0 0 8px 8px;font:700 12px system-ui;white-space:nowrap}
 #home #welcome button#quitQuest{color:#ffd2e6;background:#461f51;border:1px solid #ff98c875;box-shadow:none}
@@ -699,8 +699,8 @@ body:has(#game:not([hidden])) #veil{background:linear-gradient(130deg,#27145047,
  #home #brand #mascot{width:min(29%,15svh);margin:0}
  #brandArt{width:47%;right:0;height:100%}
  #home #welcome{gap:12px 9px;padding:18px 14px}
- #home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton){min-height:55px;font-size:clamp(12px,3.55vw,15px);gap:6px;padding:6px}
- #home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton) svg{width:26px;height:26px}
+ #home #welcome button#help,#home #welcome button#levels,#home #welcome button#scores,#home #welcome button#settings,#home #welcome button#album,#home #welcome button#vaultButton{min-height:55px;font-size:clamp(12px,3.55vw,15px);gap:6px;padding:6px}
+ #home #welcome button#help svg,#home #welcome button#levels svg,#home #welcome button#scores svg,#home #welcome button#settings svg,#home #welcome button#album svg,#home #welcome button#vaultButton svg{width:26px;height:26px}
  #home #welcome #adventure{font-size:clamp(14px,4.2vw,18px);padding:4px;gap:4px}
  #starCount{font-size:12px;padding:5px}
 }
@@ -709,7 +709,7 @@ body:has(#game:not([hidden])) #veil{background:linear-gradient(130deg,#27145047,
  #home #welcome #start,#home #welcome #adventure{min-height:46px;font-size:17px}
  #home #welcome>small:first-child{padding-bottom:6px;font-size:14px}
  #home .difficulty span{padding:9px 0}
- #home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton){min-height:44px;font-size:13px;padding:5px;gap:6px}
+ #home #welcome button#help,#home #welcome button#levels,#home #welcome button#scores,#home #welcome button#settings,#home #welcome button#album,#home #welcome button#vaultButton{min-height:44px;font-size:13px;padding:5px;gap:6px}
 }
 @media(min-width:541px) and (orientation:landscape) and (max-width:820px),(min-width:541px) and (max-height:510px){
  #home:has(#welcome:not([hidden])){gap:3%;grid-template-columns:1fr minmax(315px,53%);padding:6px 0 10px}
@@ -719,8 +719,8 @@ body:has(#game:not([hidden])) #veil{background:linear-gradient(130deg,#27145047,
  #home #welcome>small:first-child{padding-bottom:3px}
  #home #welcome .difficulty legend{position:absolute;width:1px;height:1px;overflow:hidden}
  #home #welcome #start,#home #welcome #adventure{min-height:40px;font-size:16px}
- #home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton){font-size:12px;min-height:38px;padding:4px}
- #home #welcome button:is(#help,#levels,#scores,#settings,#album,#vaultButton) svg{width:24px;height:24px}
+ #home #welcome button#help,#home #welcome button#levels,#home #welcome button#scores,#home #welcome button#settings,#home #welcome button#album,#home #welcome button#vaultButton{font-size:12px;min-height:38px;padding:4px}
+ #home #welcome button#help svg,#home #welcome button#levels svg,#home #welcome button#scores svg,#home #welcome button#settings svg,#home #welcome button#album svg,#home #welcome button#vaultButton svg{width:24px;height:24px}
 }
 
 /* Aventura y paneles secundarios */
@@ -863,7 +863,7 @@ body:has(#game:not([hidden])) #veil{background:linear-gradient(130deg,#27145047,
  #home #daily #dailyPlay{grid-row:6}
 }
 
-#home #welcome :is(button#dailyButton,button#shopButton){
+#home #welcome button#dailyButton,#home #welcome button#shopButton{
  grid-column:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;
  gap:3px;min-height:54px;padding:5px 2px;font-size:clamp(13px,3.55vw,16px);border-radius:15px
 }
@@ -904,7 +904,7 @@ body:has(#game:not([hidden])) #veil{background:linear-gradient(130deg,#27145047,
  #home #shopStatus{font-size:13px}
 }
 @media(max-height:650px){
- #home #welcome :is(button#dailyButton,button#shopButton){min-height:42px;font-size:13px;padding:3px;gap:1px}
+ #home #welcome button#dailyButton,#home #welcome button#shopButton{min-height:42px;font-size:13px;padding:3px;gap:1px}
  #shopCount,#dayCount{font-size:12px}
 }
 @media(max-height:490px) and (min-width:531px){
@@ -1171,23 +1171,23 @@ body:has(#home:not([hidden])) #veil:before{
 #home #welcome #adventure{--foot:#07576e;min-height:66px;background:linear-gradient(125deg,#11bba7,#008891 60%,#087e99);border-color:#6bf9db;font-size:19px;justify-content:flex-start;gap:9px;padding:4px 13px}
 #home #welcome #adventure svg{width:53px;height:49px;flex-shrink:0}
 #home #welcome #starCount{background:#05395399;color:#ffef95;margin-left:auto;border:1px solid #6affe060}
-#home #welcome :is(button#dailyButton,button#shopButton){
+#home #welcome button#dailyButton,#home #welcome button#shopButton{
  display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-content:center;justify-items:start;text-align:left;gap:3px 10px;padding:8px 10px;min-height:74px;font-size:15px;line-height:1.15;
  color:white;border:1px solid #c5acff99;border-radius:18px;background:linear-gradient(130deg,#7547cb,#4933a4);box-shadow:inset 0 2px #ffffff26,0 3px #180f39}
 #home #welcome button#shopButton{background:linear-gradient(125deg,#ad426e,#80245c);border-color:#ffb395aa}
-#home #welcome :is(#dailyButton,#shopButton) svg{grid-row:1/3;width:40px;height:40px;align-self:center}
-#home #welcome :is(#dayCount,#shopCount){grid-column:2;font-size:13px;color:#ffebac}
+#home #welcome #dailyButton svg,#home #welcome #shopButton svg{grid-row:1/3;width:40px;height:40px;align-self:center}
+#home #welcome #dayCount,#home #welcome #shopCount{grid-column:2;font-size:13px;color:#ffebac}
 #home #welcome .quickMenu{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding-top:12px;border-top:1px solid #ffffff24}
-#home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton){flex-direction:column;justify-content:flex-start;text-align:center;border:0;box-shadow:none;background:none;gap:7px;min-height:0;padding:4px 0;color:#e8e4ff;line-height:1.16;font-size:13px;letter-spacing:-.02em;text-wrap:balance}
-#home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton) svg{width:39px;height:39px;padding:8px;border-radius:14px;box-shadow:inset 0 2px #ffffff52,0 3px #0b092c}
-#home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton):hover{background:#ffffff14;color:white}
+#home #welcome .quickMenu button#help,#home #welcome .quickMenu button#levels,#home #welcome .quickMenu button#scores,#home #welcome .quickMenu button#settings,#home #welcome .quickMenu button#album,#home #welcome .quickMenu button#vaultButton{flex-direction:column;justify-content:flex-start;text-align:center;border:0;box-shadow:none;background:none;gap:7px;min-height:0;padding:4px 0;color:#e8e4ff;line-height:1.16;font-size:13px;letter-spacing:-.02em;text-wrap:balance}
+#home #welcome .quickMenu button#help svg,#home #welcome .quickMenu button#levels svg,#home #welcome .quickMenu button#scores svg,#home #welcome .quickMenu button#settings svg,#home #welcome .quickMenu button#album svg,#home #welcome .quickMenu button#vaultButton svg{width:39px;height:39px;padding:8px;border-radius:14px;box-shadow:inset 0 2px #ffffff52,0 3px #0b092c}
+#home #welcome .quickMenu button#help:hover,#home #welcome .quickMenu button#levels:hover,#home #welcome .quickMenu button#scores:hover,#home #welcome .quickMenu button#settings:hover,#home #welcome .quickMenu button#album:hover,#home #welcome .quickMenu button#vaultButton:hover{background:#ffffff14;color:white}
 @media(max-width:940px),(max-height:650px){
  #home #welcome{gap:13px 8px;padding:16px 13px}
  #home #welcome #adventure{min-height:56px;gap:5px;padding:3px 8px;font-size:16px}
  #home #welcome #adventure svg{width:40px;height:40px}
- #home #welcome :is(button#dailyButton,button#shopButton){gap:3px 6px;padding:7px;min-height:64px;font-size:13px}
- #home #welcome :is(#dailyButton,#shopButton) svg{width:32px;height:32px}
- #home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton){font-size:12px}
+ #home #welcome button#dailyButton,#home #welcome button#shopButton{gap:3px 6px;padding:7px;min-height:64px;font-size:13px}
+ #home #welcome #dailyButton svg,#home #welcome #shopButton svg{width:32px;height:32px}
+ #home #welcome .quickMenu button#help,#home #welcome .quickMenu button#levels,#home #welcome .quickMenu button#scores,#home #welcome .quickMenu button#settings,#home #welcome .quickMenu button#album,#home #welcome .quickMenu button#vaultButton{font-size:12px}
 }
 @media(max-width:760px) and (orientation:portrait),(max-width:540px){
  #home #brand #mascot{margin:0 0 3%}
@@ -1200,19 +1200,19 @@ body:has(#home:not([hidden])) #veil:before{
  #home #welcome #adventure{font-size:14px;padding:2px 6px}
  #home #welcome #adventure svg{width:31px;height:31px}
  #home #welcome #start{font-size:18px}
- #home #welcome :is(button#dailyButton,button#shopButton){font-size:12px;min-height:52px;padding:5px;gap:3px}
- #home #welcome :is(#dailyButton,#shopButton) svg{width:25px;height:25px}
- #home #welcome :is(#dayCount,#shopCount){font-size:11px}
+ #home #welcome button#dailyButton,#home #welcome button#shopButton{font-size:12px;min-height:52px;padding:5px;gap:3px}
+ #home #welcome #dailyButton svg,#home #welcome #shopButton svg{width:25px;height:25px}
+ #home #welcome #dayCount,#home #welcome #shopCount{font-size:11px}
  #home #welcome .quickMenu{padding-top:6px;gap:1px}
- #home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton){font-size:11px;gap:5px}
- #home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton) svg{width:30px;height:30px;padding:5px;border-radius:10px}
+ #home #welcome .quickMenu button#help,#home #welcome .quickMenu button#levels,#home #welcome .quickMenu button#scores,#home #welcome .quickMenu button#settings,#home #welcome .quickMenu button#album,#home #welcome .quickMenu button#vaultButton{font-size:11px;gap:5px}
+ #home #welcome .quickMenu button#help svg,#home #welcome .quickMenu button#levels svg,#home #welcome .quickMenu button#scores svg,#home #welcome .quickMenu button#settings svg,#home #welcome .quickMenu button#album svg,#home #welcome .quickMenu button#vaultButton svg{width:30px;height:30px;padding:5px;border-radius:10px}
  #home #welcome>small:first-child{padding-bottom:5px}
 }
 @media(max-height:510px) and (min-width:541px){
  #home #welcome{gap:8px;padding:8px 10px}
  #home #welcome #start,#home #welcome #adventure{min-height:38px}
  #home #welcome .quickMenu{padding-top:3px}
- #home #welcome :is(button#dailyButton,button#shopButton){min-height:41px;padding:3px}
+ #home #welcome button#dailyButton,#home #welcome button#shopButton{min-height:41px;padding:3px}
  #home #welcome .difficulty span{padding:6px 0}
 }
 
@@ -1221,7 +1221,7 @@ body:has(#home:not([hidden])) #veil:before{
 }
 @media(min-width:941px) and (max-width:1000px){
  #home #welcome #adventure{font-size:17px}
- #home #welcome :is(button#dailyButton,button#shopButton){font-size:14px;gap:3px 6px}
+ #home #welcome button#dailyButton,#home #welcome button#shopButton{font-size:14px;gap:3px 6px}
 }
 #home #welcome #start.resumeGame{font-size:clamp(16px,4.2vw,20px)}
 
@@ -1375,7 +1375,7 @@ body:has(#fitting[open]) > svg.living *,
  #home #gallery #trackName{font-size:15px}
  #home #wardrobe,#home #records,#home #finish{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:9px 16px;padding:13px}
  #home #wardrobe #outfits{grid-column:2;grid-row:1/5;max-height:80svh}
- #home #wardrobe #modelDog svg{height:36svh}
+ #home #wardrobe #modelDog .wardrobeArt{height:36svh}
  #home #records #ranking{grid-column:2;grid-row:1/6;align-self:center;max-height:86svh;overflow:auto}
  #home #records #ranking li{padding:6px}
  #home #records .emptyScores:before{display:block}
@@ -1643,7 +1643,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 52
  #vaultStats{padding:5px 0}
 }
 #home #welcome .quickMenu button#album{min-width:0;padding-inline:0}
-@media(max-width:410px){#home #welcome .quickMenu button:is(#help,#levels,#scores,#settings,#album,#vaultButton){font-size:clamp(10px,2.9vw,12px);min-width:0}}
+@media(max-width:410px){#home #welcome .quickMenu button#help,#home #welcome .quickMenu button#levels,#home #welcome .quickMenu button#scores,#home #welcome .quickMenu button#settings,#home #welcome .quickMenu button#album,#home #welcome .quickMenu button#vaultButton{font-size:clamp(10px,2.9vw,12px);min-width:0}}
 #home #guide.albumOnly>:not(#guideTitle,#fusionLab,[data-back]),#home #guide.albumOnly #fusionLab summary{display:none}
 #home #fusionLab .replaySpeed,#discovery .replaySpeed{display:flex;gap:3px;padding:3px;border-radius:14px;background:#110d33ad}
 #discovery .replaySpeed[hidden]{display:none}
@@ -2225,7 +2225,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <use href="#glimmer" x="30" y="95"/><use href="#glimmer" x="323" y="28"/><use href="#glimmer" x="376" y="173"/><use href="#glimmer" x="98" y="220"/>
 </svg><div id="mascot"></div></div>
 <div class="card" id="welcome">
-<small><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 7H2q0 11 11 11M23 7h7q0 11-11 11M16 18v9" fill="none" stroke="#fff4af" stroke-width="3"/><path fill="#ffdf50" d="M6 3H26Q25 21 16 21T6 3M9 26h14l2 4H7Z"/><path fill="white" d="M16 5l2 4 4 1-3 3v4l-3-2-4 2 1-4-3-3 4-1Z"/></svg>Récord personal <b id="homeBest">0</b> pts<button type="button" id="gemLang" aria-label="Cambiar a inglés">EN</button></small>
+<small><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 7H2q0 11 11 11M23 7h7q0 11-11 11M16 18v9" fill="none" stroke="#fff4af" stroke-width="3"/><path fill="#ffdf50" d="M6 3H26Q25 21 16 21T6 3M9 26h14l2 4H7Z"/><path fill="white" d="M16 5l2 4 4 1-3 3v4l-3-2-4 2 1-4-3-3 4-1Z"/></svg>Récord personal <b id="homeBest">0</b> pts<button id="preferencesButton" type="button" aria-haspopup="dialog" aria-controls="preferences" aria-label="Configuración"><svg aria-hidden="true" viewBox="0 0 32 32"><g fill="currentColor"><path fill-rule="evenodd" d="M16 4a12 12 0 1 1 0 24 12 12 0 1 1 0-24m0 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10"/><path d="M13 0h6v6h-6zM13 26h6v6h-6zM0 13h6v6H0zM26 13h6v6h-6z"/><path transform="rotate(45 16 16)" d="M13 0h6v6h-6zM13 26h6v6h-6zM0 13h6v6H0zM26 13h6v6h-6z"/></g></svg></button></small>
 <fieldset id="difficulty" class="difficulty">
 <legend>Dificultad</legend>
 <div>
@@ -2258,12 +2258,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <path fill="#e55433" d="M14 32Q21 20 28 32C32 40 22 35 21 35S10 40 14 32"/>
 <g fill="#e55433"><ellipse cx="12" cy="26" rx="2.6" ry="3.5"/><ellipse cx="18" cy="22" rx="2.7" ry="3.7"/><ellipse cx="25" cy="22" rx="2.7" ry="3.7"/><ellipse cx="31" cy="26" rx="2.6" ry="3.5"/></g></g></svg>Tienda <span id="shopCount"></span></button>
 <button id="quitQuest" hidden>Salir de la misión</button>
-<div class="quickMenu"><button id="help"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="white"/><path d="M11 12a5 5 0 1 1 7 4q-2 1-2 3M16 24v.1" fill="none" stroke="#8548db" stroke-width="3.7" stroke-linecap="round"/></svg>Cómo jugar</button>
-<button id="album"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M4 3h24v26H4z"/><path stroke="#b174ff" stroke-width="2" d="M9 3v26"/><path fill="#8d44df" d="m18 7 8 8-8 10-7-10z"/><path fill="#ffe193" d="m18 7 3 8-3 10-3-10z"/></svg>Colección</button>
-<button id="vaultButton" aria-label="Colección de cofres"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M2 14V9Q2 4 8 4H24Q30 4 30 9V14H2ZM3 17H29V28H3Z"/><path stroke="#ec7a29" stroke-width="2" d="M8 4V28M24 4V28"/><rect x="12" y="12" width="8" height="9" rx="2" fill="#ffdb4e" stroke="#ae4a15"/><circle cx="16" cy="16" r="1.7" fill="#972f22"/></svg>Cofres</button>
-<button id="levels"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M10 6L29 2V22a6 5 0 1 1-4-5V10l-11 2v13a6 5 0 1 1-4-5Z"/><path fill="#ffe761" d="M5 3l2 4 4 1-4 2-2 5-1-5-4-2 4-1Z"/></svg>Niveles y música</button>
-<button id="settings"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="white" d="M2 11h6L17 4v24l-9-7H2Z"/><path d="M21 11q5 5 0 10m4-15q9 10 0 20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Sonido</button>
-<button id="scores" aria-label="Mejores puntuaciones"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 7H2q0 11 11 11M23 7h7q0 11-11 11M16 18v9" fill="none" stroke="#fff4af" stroke-width="3"/><path fill="#ffdf50" d="M6 3H26Q25 21 16 21T6 3M9 26h14l2 4H7Z"/><path fill="white" d="M16 5l2 4 4 1-3 3v4l-3-2-4 2 1-4-3-3 4-1Z"/></svg>Récords</button></div>
+
 </div>
 <section class="card" id="vault" hidden aria-labelledby="vaultTitle">
 <h2 id="vaultTitle">Colección de cofres</h2>
@@ -2284,7 +2279,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 </section>
 <section class="card" id="shop" hidden aria-labelledby="shopTitle">
 <div id="shopHeader"><h2 id="shopTitle">Tienda de Coco</h2><b id="balance"></b></div>
-<small id="shopHistory"></small>
+<button id="powerShop"></button><small id="shopHistory"></small>
 <div id="shopTabs" role="group" aria-label="Categorías">
 <button data-type="dress">Vestidos</button><button data-type="suit">Conjuntos</button><button data-type="prop">Objetos</button><button data-type="scene">Escenarios</button>
 <button data-type="coco">Accesorios</button><button data-type="gem">Gemas</button><button data-type="board">Tableros</button>
@@ -2333,14 +2328,14 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 </section>
 <section class="card" id="daily" hidden aria-labelledby="dailyTitle">
 <h2 id="dailyTitle">Desafíos diarios</h2>
-<small id="dailyDate"></small>
+<button type="button" id="visitCoco" aria-haspopup="dialog"></button><small id="dailyDate"></small>
 <div id="dailyTotals"><b id="streakLabel"></b><button id="pawTotal"></button></div>
 <div id="week" aria-label="Huellas por día consecutivo"></div>
 <small>Coloca una pieza al día. Los premios se repiten cada 7 días.</small>
 <div id="tasks"></div>
 <small id="dailyPrize"></small>
 <small id="dailySave" hidden>Sin acceso al guardado. El progreso nuevo solo durará esta sesión.</small>
-<button id="dailyPlay"></button>
+<div id="bonusCards"><div class="extraPrize"><div><strong id="dayProgress"></strong><small id="dayDue"></small></div><button id="dayClaim" type="button"></button></div><div class="extraPrize"><div><strong id="weekProgress"></strong><small id="weekDue"></small></div><button id="weekClaim" type="button"></button></div><img hidden id="bonusCoco" src="coco-1.webp" alt="Coco"><small hidden id="bonusClock" role="status"></small></div><button id="dailyPlay"></button>
 <button id="dailyCloset">Ver premios</button>
 <button data-back>← Menú</button>
 </section>
@@ -2661,13 +2656,13 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <div id="chestPrize" hidden><div id="chestModel" aria-hidden="true"></div><div><div aria-live="polite"><strong id="chestAmount"></strong><span id="chestName"></span></div><button id="chestEquip">Equipar</button></div></div>
 </div>
 <div class="brief"><h3 id="missionName"></h3><p id="objective"></p><p id="limits"></p></div>
-<button id="beginQuest"></button>
+<button id="duoLab" type="button" aria-haspopup="dialog"></button><button id="openLights" type="button"></button><button id="beginQuest"></button>
 <button id="closet">Vestidor de Coco</button>
 <button data-back>← Menú principal</button>
 </section>
 <section class="card" id="wardrobe" hidden>
 <h2>Vestidor de Coco</h2>
-<div id="modelDog"></div>
+<div id="modelDog"><img class="wardrobeArt" alt="Coco" ></div>
 <small id="wardrobeTotal"></small>
 <div id="outfits"></div>
 <button id="backMap">← Misiones</button>
@@ -2678,7 +2673,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <small id="summary"></small>
 <p id="prize"></p>
 <small id="nextReward"></small>
-<button id="nextQuest">Siguiente misión →</button>
+<details class="retryHelp" id="questHelp"><summary></summary><p></p></details><button id="nextQuest">Siguiente misión →</button>
 <button id="againQuest">↻ Repetir misión</button>
 <button id="viewMap">Misiones y accesorios</button>
 <button data-back>Menú principal</button>
@@ -2697,7 +2692,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <form class="card" id="finish" hidden>
 <h2 tabindex="-1" id="endTitle">Fin de partida</h2>
 <strong id="finalPoints"></strong>
-<label for="player">Apodo · solo en este navegador</label>
+<details class="retryHelp" id="classicHelp"><summary></summary><p></p></details><button type="button" id="classicMap"></button><label for="player">Apodo · solo en este dispositivo</label>
 <input id="player" maxlength="18" placeholder="Anónimo" autocomplete="off" enterkeyhint="done">
 <button id="saveName" type="submit">Guardar puntuación</button>
 <small id="saved" role="status"></small>
@@ -2708,11 +2703,12 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <h2>Sonido</h2>
 <button id="master"></button>
 <button id="track"></button>
-<button id="effects"></button>
+<button id="gemMarks" type="button" aria-pressed="false"></button><button id="calmCombo"></button><button id="touchCombo"></button><small id="fxSave" hidden></small><button id="effects"></button>
 <button data-back>← Menú principal</button>
 </div>
 <section class="card" id="guide" hidden aria-labelledby="guideTitle">
 <h2 id="guideTitle" tabindex="-1">Cómo jugar</h2>
+<button type="button" id="learnCoco"></button><button type="button" id="chainLab" aria-haspopup="dialog"></button>
 <p>Cada pieza trae gemas de colores distintos. Gírala para alinear <b>3 o más gemas del mismo color</b> en horizontal, vertical o diagonal. Al colocarla, desaparecen las combinaciones y las filas completas de cualquier color.</p>
 <details open><summary>Controles</summary>
 <div class="topic">
@@ -2732,7 +2728,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 <p><b>En pantalla táctil</b> toca el tablero para girar a la derecha o arrastra el dedo a los lados y hacia abajo para mover la pieza. Mantén pulsado ◀, ▶ o ▼ para repetir. Solo «Soltar» provoca la caída instantánea.</p>
 <p>Cuando Coco se asome, pulsa F, toca a la perrita o usa el botón ¡Pilla! antes de que robe. Cada captura suma 100 puntos.</p>
 <p>Las próximas piezas entran en orden del 1 al 3. Pulsa Reserva para guardar la pieza actual o cambiarla por la guardada. Puedes hacerlo una vez por turno. La pieza vuelve en su orientación inicial.</p>
-<p>La sombra indica dónde caerá. Al tocar fondo tienes 0,3 segundos para ajustar la pieza. Hasta ocho ajustes renuevan ese tiempo. Soltar la fija al instante.</p>
+<p>Al tocar fondo tienes 0,3 segundos para ajustar la pieza. Hasta ocho ajustes renuevan ese tiempo. Soltar la fija al instante.</p>
 </div></details>
 <details><summary>Gemas especiales</summary>
 <div class="topic">
@@ -2822,7 +2818,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 </section>
 <div class="card" id="records" hidden>
 <h2>Mejores puntuaciones</h2>
-<label for="rankMode">Dificultad</label>
+<div id="clubNav"><button id="openPlayer"></button><button id="openLeague"></button></div><label for="rankMode">Dificultad</label>
 <select id="rankMode" aria-label="Clasificación por dificultad">
 <option value="easy">Fácil</option>
 <option value="normal">Normal</option>
@@ -2867,7 +2863,7 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
  <div id="discoveryType"></div>
  <div id="discoveryArt" aria-hidden="true"></div>
  <h2 id="discoveryName"></h2>
- <video id="fusionFilm" muted playsinline preload="none" aria-label="Coco salta entre gemas y destellos"></video>
+ <video id="fusionFilm" poster="fusionFilm.webp" src="fusionFilm.mp4" muted playsinline preload="none" aria-label="Coco salta entre gemas y destellos"></video>
  <div id="discoveryGift">
   <div id="discoveryDog" class="happy" aria-hidden="true"></div>
   <div id="discoveryPrize"><svg viewBox="0 0 36 34" aria-hidden="true" fill="currentColor"><ellipse cx="5" cy="14" rx="4" ry="5"/><ellipse cx="13" cy="7" rx="4" ry="6"/><ellipse cx="23" cy="7" rx="4" ry="6"/><ellipse cx="31" cy="14" rx="4" ry="5"/><path d="M7 25Q18 6 29 25Q33 35 21 31Q18 30 15 31Q3 35 7 25"/></svg><span></span></div>
@@ -2892,35 +2888,35 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
 </dialog>
 <dialog id="treasureMovie" aria-labelledby="treasureTitle">
  <div id="treasureStage">
-  <video id="treasureFilm" muted playsinline preload="none" aria-label="Coco abre el cofre y saltan gemas y monedas de oro"></video>
+  <video id="treasureFilm" poster="treasureFilm.webp" src="treasureFilm.mp4" muted playsinline preload="none" aria-label="Coco abre el cofre y saltan gemas y monedas de oro"></video>
   <div id="treasureTitle">Tesoro de <span id="treasureIsland"></span></div>
  </div>
  <button type="button" id="skipTreasureFilm" autofocus>Saltar ›</button>
 </dialog>
 <dialog id="missionMovie" aria-labelledby="missionTitle">
  <div id="missionStage">
-  <video id="missionFilm" muted playsinline preload="none" aria-label="Coco salta de alegría entre gemas y estrellas doradas"></video>
+  <video id="missionFilm" poster="missionFilm.webp" src="missionFilm.mp4" muted playsinline preload="none" aria-label="Coco salta de alegría entre gemas y estrellas doradas"></video>
   <div id="missionTitle">¡Misión <span>superada!</span></div>
  </div>
  <button type="button" id="skipMissionFilm" autofocus>Saltar ›</button>
 </dialog>
 <dialog id="heistMovie" aria-labelledby="lootTitle">
  <div id="lootStage">
-  <video id="lootFilm" muted playsinline preload="none" aria-label="Coco se ríe y se lleva el saco de gemas"></video>
+  <video id="lootFilm" poster="lootFilm.webp" src="lootFilm.mp4" muted playsinline preload="none" aria-label="Coco se ríe y se lleva el saco de gemas"></video>
   <div id="lootTitle">¡Todas <span>para mí!</span></div>
  </div>
  <button type="button" id="skipMovie" autofocus>Saltar ›</button>
 </dialog>
 <dialog id="helloCoco" aria-labelledby="introName">
- <div id="introStage"><video id="introFilm" muted playsinline preload="none" aria-label="Coco te da la bienvenida entre cinco gemas de colores"></video>
+ <div id="introStage"><img alt="" id="introCover" src="intro.webp"><video id="introFilm" disablepictureinpicture disableremoteplayback poster="introFilm.webp" src="introFilm.mp4" muted playsinline preload="none" aria-label="Coco te da la bienvenida entre cinco gemas de colores"></video>
  <div id="introName">Gemitas<span>!</span></div></div>
  <button type="button" id="enterGemita" autofocus>Saltar ›</button>
 </dialog>
 <dialog id="victory" aria-labelledby="victoryTitle">
  <canvas width="840" height="1000" aria-hidden="true"></canvas>
  <div id="coronation">
-   <video id="cocoFilm" muted playsinline preload="none" aria-label="Coco hace una reverencia con su corona y capa entre fuegos artificiales"></video>
-   <video id="eclipseFilm" muted playsinline preload="none" aria-label="Coco posa con el conjunto Guardiana del Eclipse bajo los fuegos artificiales"></video>
+   <video id="cocoFilm" poster="cocoFilm.webp" src="cocoFilm.mp4" muted playsinline preload="none" aria-label="Coco hace una reverencia con su corona y capa entre fuegos artificiales"></video>
+   <video id="eclipseFilm" poster="eclipseFilm.webp" src="eclipseFilm.mp4" muted playsinline preload="none" aria-label="Coco posa con el conjunto Guardiana del Eclipse bajo los fuegos artificiales"></video>
    <button id="skipCoco" type="button">Saltar ›</button>
   </div>
   <div class="victoryText">★ 10 DE 10 ★</div>
@@ -2946,4 +2942,682 @@ body:has(#game:not([hidden])) #veil{background:radial-gradient(ellipse at 50% 56
  <button id="fxSound" aria-pressed="true"></button>
 </dialog>
 
-<style>html[lang=en]{--hello:"Hi, I’m Coco!"}body{touch-action:none;-ms-touch-action:none}#home #welcome #gemLang{display:inline-flex!important;align-items:center;justify-content:center;position:relative;flex:0 0 auto;min-height:32px!important;height:32px!important;width:40px!important;margin:0 0 0 6px;padding:0;border:1px solid #fff9;border-radius:10px;font:800 13px system-ui;color:white;background:#442274;box-shadow:none;cursor:pointer}#welcome #gemLang:before,#welcome #gemLang:after{display:none!important}</style><script src="locale.js"></script><script src="juego.js"></script><script defer src="coco.js"></script></html>
+<style>html[lang=en]{--hello:"Hi, I’m Coco!"}body{touch-action:none;-ms-touch-action:none}#home #welcome #gemLang{display:inline-flex!important;align-items:center;justify-content:center;position:relative;flex:0 0 auto;min-height:32px!important;height:32px!important;width:40px!important;margin:0 0 0 6px;padding:0;border:1px solid #fff9;border-radius:10px;font:800 13px system-ui;color:white;background:#442274;box-shadow:none;cursor:pointer}#welcome #gemLang:before,#welcome #gemLang:after{display:none!important}</style><dialog id="preferences" aria-labelledby="prefsTitle">
+ <header><h2 id="prefsTitle">Configuración</h2><button id="closePrefs" type="button" aria-label="Cerrar configuración" autofocus>×</button></header>
+ <div id="languageBox">
+ <button id="gemLang" type="button" aria-expanded="false" aria-controls="languageChoices"><span id="languageTitle">Idioma</span><span id="activeLanguage"></span></button>
+ <div id="languageChoices" role="group" aria-labelledby="languageTitle" hidden>
+ <button type="button" lang="es" data-lang="es"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#c71736" d="M0 0h30v20H0z"/><path fill="#ffd349" d="M0 5h30v10H0z"/><path fill="#b12838" stroke="#fff1bc" d="M7 8h4v4l-2 1-2-1z"/></svg>Español</button>
+ <button type="button" lang="en" data-lang="en"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#183879" d="M0 0h30v20H0z"/><path stroke="white" stroke-width="4" d="m0 0 30 20M0 20 30 0"/><path stroke="#d4173b" stroke-width="1.5" d="m0 0 30 20M0 20 30 0"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#d4173b" stroke-width="4" d="M15 0v20M0 10h30"/></svg>English</button>
+ </div></div><div id="languageWarning" role="status" hidden></div>
+ <div class="quickMenu"><button id="help"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="white"/><path d="M11 12a5 5 0 1 1 7 4q-2 1-2 3M16 24v.1" fill="none" stroke="#8548db" stroke-width="3.7" stroke-linecap="round"/></svg>Cómo jugar</button>
+<button id="album"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M4 3h24v26H4z"/><path stroke="#b174ff" stroke-width="2" d="M9 3v26"/><path fill="#8d44df" d="m18 7 8 8-8 10-7-10z"/><path fill="#ffe193" d="m18 7 3 8-3 10-3-10z"/></svg>Colección</button>
+<button id="vaultButton" aria-label="Colección de cofres"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M2 14V9Q2 4 8 4H24Q30 4 30 9V14H2ZM3 17H29V28H3Z"/><path stroke="#ec7a29" stroke-width="2" d="M8 4V28M24 4V28"/><rect x="12" y="12" width="8" height="9" rx="2" fill="#ffdb4e" stroke="#ae4a15"/><circle cx="16" cy="16" r="1.7" fill="#972f22"/></svg>Cofres</button>
+<button id="levels"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M10 6L29 2V22a6 5 0 1 1-4-5V10l-11 2v13a6 5 0 1 1-4-5Z"/><path fill="#ffe761" d="M5 3l2 4 4 1-4 2-2 5-1-5-4-2 4-1Z"/></svg>Niveles y música</button>
+<button id="settings"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="white" d="M2 11h6L17 4v24l-9-7H2Z"/><path d="M21 11q5 5 0 10m4-15q9 10 0 20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Sonido</button>
+<button id="scores" aria-label="Mejores puntuaciones"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 7H2q0 11 11 11M23 7h7q0 11-11 11M16 18v9" fill="none" stroke="#fff4af" stroke-width="3"/><path fill="#ffdf50" d="M6 3H26Q25 21 16 21T6 3M9 26h14l2 4H7Z"/><path fill="white" d="M16 5l2 4 4 1-3 3v4l-3-2-4 2 1-4-3-3 4-1Z"/></svg>Récords</button></div></dialog><dialog class="gemBonus" id="lightsDialog" aria-labelledby="lightsTitle">
+  <h2 id="lightsTitle"></h2><canvas width="800" height="400" id="lightsPlan" aria-hidden="true"></canvas>
+  <p id="lightsInfo"></p><small id="lightsRule"></small><button id="lightsStart"></button><button id="lightsBack"></button>
+ </dialog>
+ <dialog class="gemBonus" id="claimDialog" aria-labelledby="prizeMessage">
+  <div id="claimStage"><img id="claimCoco" alt="Coco"><div id="claimModel" aria-hidden="true"></div></div><b id="champion"></b><h2 id="prizeMessage"></h2><button id="closePrize"></button>
+ </dialog><dialog class="gemBonus" id="powerBox" aria-labelledby="powerTitle">
+ <h2 id="powerTitle"></h2><b id="powerWallet"></b>
+ <div id="powerOptions"><button id="goldChoice"></button><button id="airChoice"></button></div>
+ <button type="button" id="scout"></button><button type="button" id="tryPower" aria-expanded="false"></button><div hidden id="trialBoard" role="img"></div><p id="powerEffect"></p>
+ <div id="powerStage"><canvas id="powerMap" width="0" height="1400" tabindex="0"></canvas><div id="powerActor"></div></div>
+ <small id="powerRules"></small><b role="status" id="powerStatus"></b>
+ <button id="powerOK"></button><button id="powerClose"></button></dialog><dialog id="club" class="gemBonus" aria-labelledby="clubTitle">
+ <h2 id="clubTitle"></h2>
+ <section id="identity">
+ <select id="who"></select>
+ <div id="idPanel"><div id="portrait"></div><div><input maxlength="18" id="alias5" autocomplete="off" spellcheck="false"><select id="nation5"></select></div></div>
+ <div id="avatars5"></div><div id="frames5"></div><small id="frameRule"></small>
+ <div id="stats5"></div><button id="save5"></button><button id="guest5"></button>
+ </section>
+ <section id="league" hidden>
+ <div id="scopes5"><button id="local5"></button><button id="world5"></button></div>
+ <div id="filters5"><select id="division5"></select><select id="level5"></select><select id="period5"></select><select id="region5"></select></div>
+ <small id="notice5"></small><b id="position5"></b><div id="rows5"></div>
+ <button id="connect5" hidden></button><button id="openPGS" hidden></button><div id="actionsPGS"><button id="refreshPGS" hidden></button><button id="unlinkPGS" hidden></button></div></section>
+ <p id="status5" role="status"></p><button id="back5"></button>
+ </dialog><dialog id="lesson" aria-labelledby="lessonTitle">
+ <div class="lessonHead"><b id="lessonTitle"></b><span id="lessonCount"></span><button id="lessonSkip"></button></div>
+ <div id="lessonTrack"><i></i></div>
+ <div class="lessonSpeech"><img src="homeCoco.webp" alt="Coco"><div role="status" aria-live="polite"><strong id="lessonLead"></strong><p id="lessonNote"></p></div></div>
+ <div id="lessonField">
+  <canvas id="lessonBoard" width="0" height="0" role="img"></canvas>
+  <strong id="lessonFx"></strong>
+ </div>
+ <div id="lessonKeys">
+  <button data-teach="left">←</button><button data-teach="turn">↻</button><button data-teach="right">→</button><button data-teach="drop"></button>
+ </div>
+ <div id="lessonEnd" hidden>
+  <div id="lessonGift"></div>
+  <div id="lessonPowers"></div>
+  <p id="lessonDetail" aria-live="polite"></p>
+  <button id="lessonMap"></button>
+  <button id="lessonPlay"></button>
+ </div>
+</dialog>
+
+<style>/* Android: the entire label is the hit target, not just the radio dot. */
+#home #welcome>small:first-child{display:flex;align-items:center;padding-bottom:4px}
+#home #welcome #gemLang{width:48px!important;height:48px!important;min-height:48px!important;flex-shrink:0;border-radius:16px}
+#home #welcome #difficulty div{padding:2px;height:auto}
+#home #welcome #difficulty label,#home #welcome #difficulty span{
+ min-height:48px;display:flex;align-items:center;justify-content:center;padding:0
+}
+#home #welcome #difficulty span{width:100%}
+#home #welcome #start{
+ min-height:48px;color:white;background:linear-gradient(175deg,#b91256,#990343 75%,#810436);
+ text-shadow:0 1px 2px #580528
+}
+#home #welcome #start::before{opacity:.22}
+#home #welcome .quickMenu button#settings{color:white}
+#home #welcome .quickMenu button#settings svg{background:linear-gradient(#006976,#004653);box-shadow:0 3px 0 #00333f,inset 0 1px 0 #90fffc}
+@media(max-height:620px) and (orientation:portrait){
+ #home #welcome{gap:6px;padding-block:6px}
+ #home #welcome>small:first-child{padding-bottom:0;font-size:13px;gap:5px}
+ #home:has(#welcome:not([hidden])){padding-block:3px 10px;gap:6px}
+}
+@media(max-height:440px) and (min-width:540px){
+ #home:has(#welcome:not([hidden])){padding-block:2px 6px}
+ #home #welcome{gap:4px;padding-block:4px}
+ #home #welcome>small:first-child{font-size:13px;gap:4px;padding:0}
+ #home #welcome .quickMenu{padding-top:2px;gap:0}
+ #home #welcome .quickMenu button#help,#home #welcome .quickMenu button#levels,#home #welcome .quickMenu button#scores,#home #welcome .quickMenu button#settings,#home #welcome .quickMenu button#album,#home #welcome .quickMenu button#vaultButton{padding-block:1px;gap:3px}
+ #home #welcome button#adventure{min-height:42px;padding-block:0}
+}
+@media(max-height:345px) and (min-width:540px){
+ #home #welcome{gap:2px;padding-block:2px}
+ #home #welcome .quickMenu button#help svg,#home #welcome .quickMenu button#levels svg,#home #welcome .quickMenu button#scores svg,#home #welcome .quickMenu button#settings svg,#home #welcome .quickMenu button#album svg,#home #welcome .quickMenu button#vaultButton svg{width:24px;height:24px;padding:3px}
+ #home #welcome .quickMenu button#help,#home #welcome .quickMenu button#levels,#home #welcome .quickMenu button#scores,#home #welcome .quickMenu button#settings,#home #welcome .quickMenu button#album,#home #welcome .quickMenu button#vaultButton{gap:1px;line-height:1.04}
+ #home #welcome .quickMenu{padding-top:0}
+}
+#home #welcome .quickMenu button#settings svg{background:#00323d}
+#home #welcome .quickMenu button#levels svg{background:#22266b}
+#home #welcome button#adventure{background:linear-gradient(#00626b,#004855);color:white}
+#home #welcome button#adventure::before{opacity:.15}
+#home #welcome button#dailyButton,#home #welcome button#shopButton{min-height:48px}
+@media(max-height:345px) and (min-width:540px){
+ #home #welcome{gap:1px}
+}
+#home #welcome .quickMenu button#scores svg{background:#882609}
+#home #welcome button#scores{--top:#8f2e12;--base:#702109}
+#home #welcome button#settings{--top:#004358;--base:#00323d}
+@supports not selector(:is(button)){
+ #home #welcome .quickMenu button{background:#19143c!important;color:white!important}
+ #home #welcome .quickMenu button svg{margin-bottom:3px}
+ #home #welcome .quickMenu button::before,#home #welcome .quickMenu button::after{display:none!important}
+}
+
+/* Fase 1. Mantener el tamaño de la vista del vestidor y el foco de teclado. */
+#modelDog .wardrobeArt{object-fit:contain;object-position:center;height:min(30vh,225px);height:min(30svh,225px)}
+#introCover{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#introFilm{position:relative;opacity:0;pointer-events:none}
+#introFilm.hasFrame{opacity:1}
+#introFilm::-webkit-media-controls-start-playback-button{display:none!important}
+button,#brand h1,#mascot .pup,#buddy .pup,#cocoRaid,#fitDog,#modelDog,[role="button"]{
+ -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none
+}
+#outfits button:active:not(:disabled),#mascot .pup:active,#buddy .pup:active{filter:brightness(1.12)}
+button:focus-visible,#brand h1:focus-visible,.pup:focus-visible,[role="button"]:focus-visible{
+ outline:3px solid #fff3ab;outline-offset:2px
+}
+
+/* Keep the skip action away from rapid drops at the lower right. */
+#heistMovie[open] #skipMovie{
+ right:auto;left:max(4vw,env(safe-area-inset-left));min-height:44px;
+}
+@supports selector(body:has(dialog[open])){
+ body:has(:is(#helloCoco,#heistMovie,#treasureMovie,#missionMovie)[open])>svg.living,
+ body:has(:is(#helloCoco,#heistMovie,#treasureMovie,#missionMovie)[open])>svg.living *{
+  animation-play-state:paused!important;
+ }
+}
+
+/* The four full-screen movie dialogs have opaque backdrops. */
+@supports selector(body:has(dialog[open])){
+ body:has(:is(#helloCoco,#heistMovie,#treasureMovie,#missionMovie)[open]) > :is(svg.living,#veil,#game,#home){
+  visibility:hidden!important;
+  content-visibility:hidden;
+ }
+}
+@media (max-aspect-ratio:3/5){
+ body>svg#sky .outerSky{display:none}
+}
+
+/* Same Coco as the first 3D frame. Keep the SVG viewBox for sizing and input. */
+#mascot > svg.pup > :not(.cocoSurface){opacity:0!important}
+#mascot > svg.pup:not(.hasSurface){background:var(--home-portrait,url("homeCoco.webp")) center/100% 100% no-repeat}
+
+/* Let the document scroll while a menu is visible. */
+body:has(#home:not([hidden])){touch-action:pan-y!important}
+#home #guide .topic table{overflow-wrap:normal}
+#home #guide .topic th{padding-inline:3px}
+
+/* Each instance starts with a matching render, including browsers without :has(). */
+svg.pup > :not(.cocoSurface):not(.cocoStill){opacity:0!important;pointer-events:none!important}
+svg.pup > .cocoStill{pointer-events:none}
+svg.pup > .cocoSurface ~ .cocoStill,#mascot > svg.pup > .cocoStill{display:none!important}
+/* Compact home and accessible settings sheet */
+#home #welcome>small:first-child{display:flex;align-items:center;gap:7px;padding:0 0 8px;min-height:48px}
+#home #welcome #preferencesButton{
+ flex:0 0 48px;display:grid;place-items:center;width:48px;height:48px!important;min-height:48px!important;
+ margin:0 0 0 5px;padding:0;border:1px solid #bca3ff;border-radius:17px;
+ color:white;background:linear-gradient(165deg,#7453c8,#3c277e);
+ box-shadow:inset 0 2px 0 #ffffff35,0 3px 0 #251852
+}
+#home #welcome #preferencesButton svg{height:27px;width:27px;margin:0;position:static}
+#home #welcome #preferencesButton:before,#home #welcome #preferencesButton:after,
+#preferences button:before,#preferences button:after{display:none}
+#preferences{
+ box-sizing:border-box;width:min(94vw,420px);height:fit-content;max-height:92vh;max-height:92dvh;
+ overflow:auto;overscroll-behavior:contain;padding:16px;margin:auto;border:2px solid #ac8bec;
+ border-radius:28px;color:white;background:radial-gradient(ellipse at top left,#51378e,transparent 74%),#21194c;
+ box-shadow:0 16px 70px #08032099,inset 0 2px 0 #ead9ff40;text-align:left
+}
+#preferences::backdrop{background:#0b072cca}
+#preferences header,#preferences button,#activeLanguage{display:flex;align-items:center;gap:9px}
+#preferences header{justify-content:space-between;margin-bottom:12px}
+#preferences h2{color:#fff;font-size:clamp(20px,5.8vw,25px);margin:0 0 0 4px;line-height:1.15}
+#preferences button{
+ width:100%;margin:0;text-align:left;font-size:15px;line-height:1.16;font-weight:750;
+ border:1px solid #ae96fc6b;border-radius:15px;min-height:52px;padding:8px 11px;
+ color:#fff;background:linear-gradient(170deg,#483879,#302555);
+ box-shadow:inset 0 1px 0 #ffffff1a,0 2px 0 #110d35;letter-spacing:normal
+}
+#preferences #closePrefs{width:48px;min-height:48px;justify-content:center;font-size:29px;line-height:1}
+#preferences #languageBox{background:#211b4c;border-radius:16px;margin-bottom:12px}
+#preferences #gemLang{justify-content:space-between;background:#153e56;border-color:#68dada}
+#activeLanguage{margin-left:auto;color:#a6fff5}
+#activeLanguage:after{content:"";border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);width:6px;height:6px;margin:-3px 4px 0 3px}
+#gemLang[aria-expanded=true] #activeLanguage:after{transform:rotate(225deg);margin-top:4px}
+#preferences #languageChoices:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px 0 0}
+#preferences [data-lang]{justify-content:center;min-height:48px;font-size:14px;padding:5px;gap:6px}
+#preferences [aria-pressed=true]{color:white;background:#075253;border-color:#84f7dc}
+#languageBox svg{height:16px;width:24px;flex-shrink:0;border-radius:3px;box-shadow:0 0 0 1px #ffffff57}
+#preferences .quickMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#preferences .quickMenu button{flex-direction:column;justify-content:center;text-align:center;gap:5px;min-height:82px;padding:8px 3px}
+#preferences .quickMenu svg{width:32px;height:32px;background:#282054;padding:3px;box-sizing:border-box;border-radius:10px}
+#preferences #settings svg{background:#00323d}
+#preferences #levels svg{background:#22266b}
+#preferences button:active,#home #welcome #preferencesButton:active{transform:translateY(2px);filter:brightness(1.2)}
+#preferences button:focus-visible,#home #welcome #preferencesButton:focus-visible{outline:3px solid #ffec92;outline-offset:1px}
+@media(min-width:520px) and (max-height:490px){
+ #preferences{width:min(94vw,610px);padding:10px 14px;max-height:96vh;max-height:96dvh}
+ #preferences header{margin-bottom:5px}
+ #preferences #languageBox{margin-bottom:7px}
+ #preferences .quickMenu{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ #preferences .quickMenu button{min-height:58px;flex-direction:row;font-size:14px}
+ #preferences .quickMenu svg{flex-shrink:0;width:27px;height:27px}
+}
+@media(max-height:440px){#home #welcome>small:first-child{padding:0;font-size:13px}}
+@media(max-width:355px){#home #welcome>small:first-child{font-size:12px;gap:4px}#home #welcome>small:first-child b{font-size:17px}#preferences{padding:12px}}
+@media(prefers-reduced-motion:no-preference){
+ #preferences[open]{animation:openSettings .16s ease-out}
+ @keyframes openSettings{from{opacity:.55;transform:translateY(7px)}}
+}
+
+#home #welcome button#adventure,#home #welcome button#dailyButton,#home #welcome button#shopButton,#home #welcome button#quitQuest{min-height:48px}
+@media(min-height:730px) and (max-width:640px) and (orientation:portrait){
+ #home #brand{display:flex;flex-direction:column;justify-content:center;gap:12px}
+ #home #brand h1{font-size:min(19vw,9vh);margin:0}
+ #home #brand #mascot{width:min(43%,20vh);margin:0 0 4%}
+ #home #brand #brandArt{width:90%;right:5%;height:72%;bottom:-1%}
+}
+@media(max-height:345px) and (min-width:540px){
+ #preferences header{position:relative;margin:0 0 5px}
+ #preferences #languageBox{margin:0 0 5px}
+ #preferences .quickMenu button{min-height:50px}
+}
+#home #quest #openLights{background:linear-gradient(145deg,#393c94,#262158);border:1px solid #9deafa;color:#dcfcff;min-height:44px;font-size:15px;box-shadow:0 3px #151131}
+#bonusCards{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;position:relative}
+#bonusCards .extraPrize{border:1px solid #9273cb;background:linear-gradient(140deg,#342569,#211842);border-radius:16px;display:grid;gap:6px;align-items:center;padding:9px;color:white;font-size:14px}
+#bonusCards .extraPrize:nth-child(2){border-color:#e3b759;background:linear-gradient(140deg,#543267,#211842)}
+#home #daily #bonusCards small{display:block;color:#ffdc91;font-size:12px;line-height:1.25;margin:3px 0}
+#home #daily #bonusCards [hidden]{display:none}
+#home #daily #bonusCards button{width:100%;padding:5px;font-size:14px;min-height:44px;border-radius:12px;background:linear-gradient(#087566,#085456);color:white}
+#home #daily #bonusCards button:disabled{background:#272046;color:#ded6f5;opacity:1;box-shadow:none}
+#bonusCoco{width:40px;height:44px;object-fit:contain;position:absolute;top:-25px;right:-5px;border:2px solid #ffe65a;border-radius:50%;background:#c08037}
+#bonusClock{grid-column:1/-1}
+dialog.gemBonus{box-sizing:border-box;height:fit-content;overflow:auto;max-height:92vh;max-height:92dvh;width:min(92vw,390px);margin:auto;border-radius:26px;padding:20px;text-align:center;color:#fff;background:radial-gradient(ellipse at top,#573f94,#1d1549);border:2px solid #caacfc;box-shadow:0 15px 65px #090521a0}
+.gemBonus::backdrop{background:#110932cf}
+.gemBonus h2{margin:0 0 12px;font-size:22px}
+.gemBonus p{font-size:16px;line-height:1.4;margin:11px 0}
+.gemBonus small{color:#fce49c;font-size:13px}
+.gemBonus button{display:block;width:100%;margin:12px 0 0;min-height:48px;font-size:16px;color:white;background:#44347d;border:1px solid #b297fd;border-radius:15px}
+.gemBonus #lightsStart,.gemBonus #closePrize{background:linear-gradient(#c11268,#990343);border-color:#ff8dbd}
+#lightsPlan{width:100%;height:auto;max-height:27vh;object-fit:contain}
+#claimCoco{width:min(47vw,166px);max-height:37vh;object-fit:contain;filter:drop-shadow(0 3px 12px #fff99777)}
+#game #combo span{font-variant-numeric:tabular-nums;white-space:nowrap}
+#home #daily,#home #quest,#home #options{overflow-y:auto;overscroll-behavior:contain;max-height:93vh;max-height:93dvh}
+@media (orientation:landscape) and (max-height:530px){
+ #home #daily #bonusCards{grid-column:1/-1;grid-row:auto}
+ #bonusCards .extraPrize{grid-template-columns:1fr auto;font-size:12px;padding:6px}
+ #home #daily #bonusCards button{width:auto;font-size:12px}
+ #home #quest #openLights{min-height:40px}
+}
+
+#home #daily #bonusCards strong{color:#fff;font-size:14px;line-height:1.2}
+#home #daily #bonusCards .extraPrize button:enabled{background:linear-gradient(#087267,#034c53);border-color:#68f6dc}
+#home #daily #bonusCards .extraPrize button:disabled{color:#d4cbef}
+#home #daily #bonusCards .extraPrize:nth-child(2):has(+img:not([hidden])){padding-top:17px}
+#home #daily #bonusCoco{top:-14px;width:32px;height:34px;background:radial-gradient(#ffe072,#a7611f)}
+#home #options button#calmCombo::before,#home #options button#touchCombo::before{content:'✦';display:grid;place-items:center;color:#fff4b3;background:#663cb2;font-size:19px}
+#home #options button#touchCombo::before{content:'≈';background:#145567}
+#home #options button[aria-pressed]:disabled{opacity:1;color:#f4eaff}
+#home #options button[aria-pressed]:disabled::after{opacity:.64}
+@media (max-width:380px){
+ #home #daily #bonusCards strong{font-size:12px}
+ #home #daily #bonusCards .extraPrize{padding:7px 5px}
+ #home #daily #bonusCards small{font-size:11.5px}
+}
+@media (max-height:660px) and (orientation:portrait){
+ #home #daily{gap:5px;padding:8px}
+ #home #daily #tasks{gap:4px}
+ #home #daily #tasks>div{padding:4px 8px;gap:3px}
+ #home #daily #week span{padding:3px 0}
+ #home #daily #week b{margin:0}
+ #home #daily #week+small{font-size:11px}
+ #home #daily #dailyTitle{font-size:21px}
+ #home #quest #atlas{max-height:40svh}
+}
+@media (orientation:landscape) and (max-height:530px){
+ #home #daily #bonusCards strong{font-size:12px}
+ #home #daily #bonusCards .extraPrize{padding:4px 5px}
+ #home #daily #bonusCards button{min-width:60px;padding:4px 7px}
+ #home #daily #bonusCards small{font-size:11px}
+ #home:has(#options:not([hidden])){width:min(97vw,740px)}
+ #home #options{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #home #options>*{grid-column:1/-1}
+ #home #options button[aria-pressed]{grid-column:auto;padding-inline:8px;font-size:13px;gap:5px;min-height:44px}
+ #home #options #master{grid-column:1/-1}
+ #home #options [data-back]{min-height:44px}
+}
+
+#claimStage{width:min(47vw,166px,32vh);margin:0 auto 10px;position:relative;aspect-ratio:370/414}
+#claimStage #claimCoco,#claimModel,#claimModel svg.pup{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#claimModel{opacity:0}
+#claimStage:has(.cocoSurface) #claimModel{opacity:1}
+#claimStage:has(.cocoSurface) #claimCoco{opacity:0}
+#champion{display:block;color:#ffdf80;margin:0 auto 10px}
+@media (max-width:345px) and (max-height:590px){
+ #home #daily{max-height:97dvh;gap:4px;padding-block:6px}
+ #home #daily #week+small{font-size:10px;line-height:1.12}
+ #home #daily #week span{padding:1px}
+ #home #daily #bonusCards small{margin:0}
+ #home #daily #bonusCards .extraPrize{padding-block:5px}
+}
+#shop #powerShop{min-height:44px;width:100%;font-size:15px;background:linear-gradient(120deg,#5634a6,#822a78);color:#fff3ac;border:1px solid #ffc761;border-radius:16px}
+#buddy.hasPower{position:relative;cursor:pointer;pointer-events:auto;border-radius:16px;box-shadow:inset 0 0 0 1px #ffda84}
+#buddy.hasPower:after{content:'✦';position:absolute;right:2px;top:-6px;color:#ffe36b;font-size:20px;text-shadow:0 1px 5px #f86}
+#powerOptions{display:flex;gap:8px}
+#powerOptions button{flex:1;min-width:0;padding:6px 2px;background:#231950;font-size:15px}
+#powerOptions button[aria-pressed=true]{border:2px solid #ffd66a;background:radial-gradient(#734b93,#3a226a)}
+#powerOptions small,#powerRules,#powerStatus{display:block;margin:5px auto;line-height:1.28}
+#powerStatus{font-size:14px;color:#e1ffff}
+#powerWallet{color:#ffd47d;font-size:14px}
+#powerBox #powerOK{background:linear-gradient(#c71170,#93044c)}
+#powerBox button:disabled{opacity:.6}
+#powerBox .powerDog{position:relative;display:block;width:100%;height:100px;pointer-events:none}
+#powerBox .powerDog img,#powerBox .powerDog svg.pup{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.powerDog:has(.cocoSurface) img,.powerDog:not(:has(.cocoSurface)) svg.pup{visibility:hidden}
+#powerStage{position:relative;width:min(48vw,23vh);margin:auto}
+#powerMap{display:block;width:100%;height:auto;cursor:crosshair;background:#140e2c;border-radius:7px;touch-action:manipulation}
+#powerActor{position:absolute;width:60%;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 9px gold)}
+#powerBox.targeting{padding:10px;max-height:98dvh}
+#powerBox.targeting #powerOptions .powerDog{height:44px}
+#powerBox.targeting :is(button,h2,p){margin:4px auto;font-size:15px}
+#powerBox.targeting #powerOK{width:64%;display:inline-block}
+#powerBox.targeting #powerClose{width:32%;display:inline-block}
+@media(max-height:700px){#powerBox.targeting #powerOptions .powerDog{display:none}#powerStage{width:24vh}}
+
+
+#powerOptions button strong{color:white;text-shadow:none;font-size:15px}
+#powerBox #powerStatus{color:#fff}
+#powerBox #powerClose:focus-visible{outline:2px solid gold}
+#home #records{max-height:96dvh;overflow:auto;touch-action:pan-y}
+#clubNav,#scopes5,#filters5,#frames5,#idPanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+#home #clubNav button,#club button{min-width:0;margin:0;height:auto;min-height:44px;line-height:1.15;padding:6px;font-size:14px;overflow-wrap:anywhere}
+#home #clubNav button{background:linear-gradient(#7545b9,#462d8b);border:1px solid #d5afff;color:white;width:100%;border-radius:14px}
+#club{padding:16px;touch-action:pan-y;max-height:96dvh}
+#club input,#club select{display:block;width:100%;min-width:0;height:44px;padding:0 10px;border:1px solid #b797ed;background:#201640;color:white;border-radius:12px;font:inherit;font-size:15px;box-sizing:border-box}
+#club #alias5{margin:0 0 5px}
+#idPanel{grid-template-columns:30% minmax(0,1fr);align-items:center}
+.p5pic{display:block;border-radius:50%;box-sizing:border-box;object-fit:contain;aspect-ratio:1;width:100%;background:radial-gradient(#925abe,#34216b);border:3px solid #d7beff}
+.p5pic.ring1{border-color:#ff447c}.p5pic.ring2{border-color:#50ffef}.p5pic.ring3{border-color:#ffcd3f}
+#avatars5{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+#club #avatars5 button{padding:1px;border-radius:50%;box-shadow:none}
+#club button[aria-pressed=true]{background:#176369;box-shadow:inset 0 0 0 2px #56fbd9;border-color:#94fff6}
+#club button:disabled{opacity:.68}
+#club #save5,#club #connect5{background:linear-gradient(#c41271,#900544);margin:7px 0}
+#stats5,#position5{display:block;white-space:pre-line;padding:8px;margin:9px 0;background:#160f38;border-radius:12px;color:#ffdd85;font-size:14px;line-height:1.5}
+#club #status5,#rows5{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#position5:empty,#status5:empty{display:none}
+#rows5{margin:10px 0}
+.r5{display:grid;grid-template-columns:24px 44px 1fr auto;gap:6px;align-items:center;padding:6px;border-radius:14px;background:#302456;margin:4px 0}
+.r5 span{text-align:left}.r5 b{color:#ffe686}.my5{background:#145458;outline:1px solid #68ffda}
+#club [hidden]{display:none!important}
+
+#club button{box-shadow:none}
+#club #frames5 button:disabled{opacity:1;color:#d4c8eb;background:#2c2151}
+#club #filters5 select{font-size:14px;padding:0 5px}
+#club #frames5 button[aria-pressed=true]{border:2px solid #6affdb}
+#club #avatars5 button[aria-pressed=true]{outline:2px solid #62ffdc}
+#club #avatars5 button{min-height:44px}
+@media(max-width:350px){#club{padding:10px}#club #avatars5{grid-template-columns:repeat(3,1fr)}#club #avatars5 img{width:44px;margin:auto}}
+
+#club #actionsPGS{display:flex;gap:6px;margin-top:8px}#club #actionsPGS:has([hidden]){display:none}#club #openPGS{background:linear-gradient(#216b71,#134551);border-color:#60fcdc}#club #actionsPGS button{font-size:13px}
+#lesson,#lesson *{box-sizing:border-box}
+#lesson{width:min(94vw,420px);max-width:96vw;max-height:96vh;max-height:96dvh;margin:auto;padding:14px;border:2px solid #bc9af9;border-radius:26px;color:white;background:radial-gradient(ellipse at 12% 0%,#55419a,transparent 58%),linear-gradient(155deg,#302666,#141034);box-shadow:0 12px 45px #09042490,inset 0 1px #fff5;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;font:600 15px/1.3 system-ui,sans-serif}
+#lesson::backdrop{background:#0b0829df}
+#lesson[open]{display:grid;gap:12px}
+#lesson [hidden]{display:none!important}
+#lesson button,#home #guide #learnCoco{margin:0;min-width:0;min-height:44px;height:auto;padding:8px 10px;border:1px solid #d5caff70;border-radius:14px;background:linear-gradient(#54438d,#352967);box-shadow:0 3px #100934;color:white;font:700 14px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#lesson button:focus-visible,#home #guide #learnCoco:focus-visible{outline:3px solid #fff9a3;outline-offset:2px}
+#lesson button:active{transform:translateY(2px)}
+#lesson .lessonHead{display:flex;align-items:center;gap:8px}
+#lessonTitle{font-size:clamp(15px,4.6vw,19px);font-weight:850}
+#lessonCount{color:#ffe28c;white-space:nowrap;margin-left:auto}
+#lesson #lessonSkip{background:#19143b77;box-shadow:none;padding-inline:12px}
+#lessonTrack{height:6px;border-radius:8px;background:#110d30;overflow:hidden}
+#lessonTrack i{display:block;height:100%;background:linear-gradient(90deg,#23d6da,#97ffdf);border-radius:8px}
+#lesson .lessonSpeech{display:flex;align-items:center;gap:9px;min-height:85px}
+#lesson .lessonSpeech img{width:22%;max-height:90px;object-fit:contain;filter:drop-shadow(0 4px 3px #170f36)}
+#lesson .lessonSpeech div{flex:1;background:#f6f1ff;color:#2d1f58;padding:10px 12px;border-radius:16px 16px 16px 4px;text-align:left}
+#lessonLead{color:#6e2499;font-weight:850}
+#lesson p{margin:3px 0 0;font:500 14px/1.3 system-ui,sans-serif}
+#lessonField{position:relative;justify-self:center;width:min(100%,49vh);width:min(100%,49dvh);align-self:center}
+#lessonBoard{width:100%;height:auto;aspect-ratio:8/7;background:#120d31;border-radius:15px;box-shadow:0 0 0 2px #866acb}
+#lessonFx{position:absolute;inset:30% 0 auto;text-align:center;color:#ffdd65;font-size:clamp(20px,7vw,32px);text-shadow:0 3px 0 #781e68,0 0 10px #130a36;pointer-events:none}
+#lessonKeys{display:grid;grid-template-columns:repeat(3,1fr) 1.65fr;gap:7px}
+#lesson #lessonKeys button{min-height:55px;font-size:25px;padding:4px}
+#lesson #lessonKeys [data-teach=drop]{font-size:15px}
+#lesson #lessonKeys .cue,#lesson #lessonMap{color:white;background:linear-gradient(#ff4186,#b80758);border:2px solid #fff5b2;box-shadow:0 3px #921349,0 0 12px #ff5b9999}
+#lessonEnd{display:grid;gap:10px;text-align:center}
+#lessonGift{font-size:18px;color:#ffe188}
+#lessonPowers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#lessonPowers button{padding:7px 3px;font-size:13px}
+#lessonPowers canvas{width:42px;height:42px;margin:0 auto 4px}
+#lessonPowers [aria-pressed=true]{border-color:#ffdd71;background:#554385}
+#lesson #lessonDetail{min-height:3em;color:#e5defc}
+#home #guide #learnCoco{background:linear-gradient(#147d89,#07545e);border-color:#82fff0}
+@media (orientation:landscape) and (max-height:540px){
+ #lesson{width:min(96vw,790px);padding:10px 14px;gap:7px 14px}
+ #lesson[open]{grid-template-columns:minmax(230px,1fr) minmax(0,1.08fr);grid-template-rows:auto auto 1fr auto}
+ #lessonField,#lessonEnd{grid-column:2;grid-row:1/5}
+ #lessonField{width:min(100%,98vh)}
+ #lessonEnd{gap:6px}
+ #lesson .lessonSpeech img{max-height:68px}
+ #lessonPowers canvas{width:32px;height:32px}
+ #lessonKeys{grid-column:1}
+}
+@media(max-height:610px) and (orientation:portrait){
+ #lesson[open]{gap:7px;padding:10px}
+ #lessonField{width:min(100%,44vh)}
+ #lesson .lessonSpeech img{max-height:67px}
+ #lesson p{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #lessonTrack i{transition:width .25s ease-out}
+ #lessonFx:not(:empty){animation:cocoPop .35s ease-out}
+ @keyframes cocoPop{from{transform:translateY(12px) scale(.8);opacity:0}}
+}
+#home #welcome:has(.resumeGame)>small:first-child{display:flex}
+#lesson #lessonSkip{color:white;background:#2c2157}
+#lessonPlay small,#lessonMap small{display:block;color:white;font:600 12px/1.35 system-ui,sans-serif}
+</style><script src="android-compat.js"></script><style>#preferences #languageChoices:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#preferences #languageChoices button{font:700 clamp(13px,3.8vw,16px)/1.2 system-ui;min-height:48px;min-width:0;padding:5px;gap:4px;justify-content:center}
+#preferences #languageChoices button[aria-pressed=true]{background:#07655b;color:white;outline:2px solid #ffdc81}
+#preferences{overflow-y:auto;max-height:92vh;max-height:92dvh;overscroll-behavior:contain}
+#preferences #gemLang{display:flex;flex-wrap:wrap}
+html[dir=rtl] #game,html[dir=rtl] #atlas,html[dir=rtl] #brand,html[dir=rtl] #rubyTop,html[dir=rtl] #preferences #languageChoices,html[dir=rtl] #lessonKeys,html[dir=rtl] #drillKeys{direction:ltr}
+html[dir=rtl] #game aside,html[dir=rtl] #game #hint,html[dir=rtl] #game #remaining{direction:rtl}
+html[dir=rtl] #activeLanguage{margin-left:0;margin-right:auto}
+html[dir=rtl] #welcome #adventure:after{margin-left:0;margin-right:auto;transform:rotate(180deg)}
+html[dir=rtl] #home #welcome #rubyLinks a{border:0!important;padding:0 6px}
+html[dir=rtl] body,html[lang=hi] body{font-family:system-ui,sans-serif}
+html:not([lang=en]):not([lang=es]) #game #hold span,html:not([lang=en]):not([lang=es]) #game #queue>span{letter-spacing:0;font-size:clamp(10px,2.7vw,13px)}
+html:not([lang=en]):not([lang=es]) #game #actions button{font-size:clamp(10px,2.6vw,13px);padding-inline:1px}
+html:not([lang=en]):not([lang=es]) #home .card button{overflow-wrap:anywhere}
+html:not([lang=en]):not([lang=es]) #home #welcome #start.resumeGame{font-size:clamp(14px,3.6vw,19px)}
+html:not([lang=en]):not([lang=es]) #home #welcome #rubyLinks button{min-width:80px}
+html[lang=hi] #game button,html[lang=ar] #game button{line-height:1.35}
+#home #daily #week{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+#home #daily #week span{min-width:0;font:700 clamp(10px,2.7vw,12px)/1.2 system-ui}
+#home #daily #week span b{font-size:14px}
+html[dir=rtl] #home #welcome #start:after{display:none}
+html[dir=rtl] #home #welcome #start{direction:ltr}
+html[dir=rtl] #game h1{direction:ltr}
+#home #route button{overflow:visible}
+#home #route button>span{white-space:nowrap;overflow:visible}
+#preferences #difficulty legend{max-width:100%;padding:0 2px}
+#home #guide td,#home #guide th{overflow-wrap:anywhere;white-space:normal}
+</style><script src="languages.js"></script><script src="locale.js"></script><style>#game #queue div:first-of-type{background:#123a55;box-shadow:inset 0 0 0 2px #71ffed;border-radius:9px}
+#game #queue div:first-of-type span{color:#bcfff9}
+#game #hold:disabled{opacity:.82}
+#game #catchCoco{background:linear-gradient(#167864,#075346);border:2px solid #a2ffdc;box-shadow:0 3px #03332f;border-radius:2em}
+#game nav button[data-key=" "]{background:linear-gradient(#9344c8,#532990);border:2px solid #e4bbff;box-shadow:0 3px #351560}
+#holdStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#home #finish #replay,#home #guide #chainLab,#home #quest #duoLab{background:linear-gradient(#127873,#075157);color:white;border-color:#94fff3}
+#home #quest #duoLab{font-size:max(14px,.78em);min-height:44px}
+#home .retryHelp{font-size:max(.82em,15px);line-height:1.35;max-width:100%;margin:0}
+#home #finish .retryHelp summary,#home #outcome .retryHelp summary{font:700 16px/1.35 system-ui;min-height:44px;cursor:pointer;color:#fff4b1;padding:.55em}
+#home #finish .retryHelp p,#home #outcome .retryHelp p{font:500 15px/1.4 system-ui;margin:0 auto .6em;max-width:34ch}
+#practice{box-sizing:border-box;width:min(94vw,410px);max-height:94vh;max-height:94dvh;overflow:auto;background:radial-gradient(ellipse at top,#463778,#191537 72%);color:white;border:2px solid #ad9df3;box-shadow:0 18px 60px #080320aa;border-radius:22px;padding:14px;font:600 1rem/1.35 system-ui}
+#practice::backdrop{background:#0b0826d9}
+.drillLayout{display:grid;gap:10px;text-align:center;align-items:center}
+#practice header{display:flex;align-items:center;justify-content:space-between;gap:6px;grid-column:1/-1}
+#practice h2{margin:0;text-align:left;font-size:1.16em;color:#ffefb3}
+#practice button{padding:5px;min-height:44px;min-width:44px;font:inherit;color:white;border:1px solid #b39de9;background:#463478;border-radius:13px;touch-action:manipulation;box-shadow:0 2px #150b32}
+#practice button:focus-visible,.retryHelp summary:focus-visible{outline:3px solid #ffe083;outline-offset:2px}
+#drillGrid{width:min(100%,36vh,300px);height:auto;justify-self:center;display:block;background:#100e29;border:1px solid #8982c7;border-radius:12px}
+#drillGoal{margin:0}
+#drillNews{display:block;color:#9fffe9;min-height:2.7em;margin:.4em 0}
+#drillKeys:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#practice #drillKeys button{font-size:1.32em}
+#practice #drillKeys button:last-child,#practice #drillReset{grid-column:1/-1;background:#096560;font-size:1em;border-color:#6bfce3;width:100%}
+#drillNote{display:block;margin-top:10px;color:#ddd5fa}
+@media(min-width:545px) and (orientation:landscape){
+ #practice{width:min(95vw,700px);padding:10px}
+ .drillLayout{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px 14px}
+ #drillGrid{width:min(100%,60vh)}
+}
+@media(prefers-reduced-motion:reduce){#game.canCatch #catchCoco,#practice *{animation:none!important;transition:none!important}}
+
+@media (orientation:landscape) and (max-height:540px){
+ #game #levelCard{position:relative}
+ #game #levelCard #holdStatus:not(:empty){position:absolute;inset:1px;z-index:2;display:grid;place-items:center;clip-path:none;width:auto;height:auto;pointer-events:none;background:#221944;border-radius:12px;padding:2px 6px;font:700 clamp(11px,3.2vh,15px)/1.15 system-ui;color:#b1fff2;text-align:center}
+}
+</style><dialog id="practice" aria-labelledby="drillTitle" aria-describedby="drillGoal">
+ <div class="drillLayout">
+  <header><h2 id="drillTitle"></h2><button type="button" id="drillClose">×</button></header>
+  <canvas id="drillGrid" width="0" height="0" role="img"></canvas>
+  <div class="drillTools">
+   <p id="drillGoal"></p>
+   <strong id="drillNews" role="status" aria-atomic="true"></strong>
+   <div id="drillKeys">
+    <button type="button" data-move="ArrowLeft">←</button>
+    <button type="button" data-move="ArrowUp">↻</button>
+    <button type="button" data-move="ArrowRight">→</button>
+    <button type="button" data-move=" "></button>
+   </div>
+   <button id="drillReset" type="button"></button>
+   <small id="drillNote"></small>
+  </div>
+ </div>
+</dialog>
+<style>#home #daily #visitCoco,#powerBox #scout,#powerBox #tryPower{display:block;width:100%;margin:6px auto;min-height:44px;background:linear-gradient(115deg,#124d65,#086f69);border:1px solid #87ffde;color:#fff;font:700 15px/1.26 system-ui;padding:8px;border-radius:14px}
+#powerBox #scout[hidden],#powerBox #tryPower[hidden]{display:none}
+#trialBoard:not([hidden]){display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:min(180px,45vw);margin:auto}
+#trialBoard span{font-size:20px;line-height:1.2;background:#1a1135;color:#8be8ff;border-radius:5px}
+#trialBoard .trialHit{background:#ffdf71;color:#8a2c6c}
+@media(prefers-reduced-motion:no-preference){#trialBoard .trialHit{animation:trialClear 1.6s ease-in-out 2}}
+@keyframes trialClear{0%,30%,100%{opacity:1}55%,80%{opacity:.12;transform:scale(.7)}}
+#cocoRoom{width:min(94vw,480px);max-width:96vw;max-height:93vh;max-height:93dvh;padding:14px;overflow:auto;background:linear-gradient(155deg,#362963,#181233 70%);color:white;border:2px solid #a798db;border-radius:24px;font:600 16px/1.35 system-ui;text-align:center;overscroll-behavior:contain}
+#cocoRoom::backdrop{background:#090721cf}
+#cocoRoom header,.roomPair:not([hidden]),#visitDays{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#cocoRoom h2,#cocoRoom h3,#cocoRoom p{font:800 1.12em/1.25 system-ui;margin:8px 0;color:#ffefb0}
+#cocoRoom h3{margin:18px 0 8px;font-size:1em}
+#cocoRoom small{display:block;font:500 .84em/1.35 system-ui;color:#e0d8ff;margin:8px 0}
+#cocoRoom button,#cocoRoom select{background:#392e68;color:white;border:1px solid #9887d1;min-height:44px;padding:6px;font:700 .88em/1.2 system-ui;border-radius:12px;box-shadow:none;white-space:normal;overflow-wrap:anywhere}
+#cocoRoom :focus-visible{outline:3px solid #fff3a7;outline-offset:1px}
+#cocoRoom #leaveRoom,#cocoRoom #hideMemory{width:44px;min-width:44px;font-size:24px;border-radius:50%}
+#roomCard{position:relative;isolation:isolate;border-radius:18px;margin:10px auto;overflow:hidden;height:clamp(148px,27vh,240px);background:#643c87;border:3px solid #9985d4}
+#roomCard.rose{border-color:#ff94c0;box-shadow:0 0 15px #fd89b438}
+#roomScene,#roomScene svg,#roomPet{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#roomScene svg{display:block}
+#roomPet canvas,#roomPet img{display:block!important;object-fit:contain;max-height:100%;height:100%!important;width:100%!important;margin:auto}
+#roomToken,#bondStage{position:absolute;top:6px;left:8px;line-height:1.3;background:#170f38da;border-radius:10px;color:#ffdd79;padding:4px 8px;font-size:13px}
+#roomToken{left:auto;right:6px}
+#roomToken:empty{display:none}
+#cocoRoom progress{width:100%;accent-color:#7afce1;height:12px}
+#cocoRoom label,.roomPair button{min-width:0;flex:1}
+#cocoRoom select{width:100%;display:block;margin-top:4px;font-size:16px}
+#visitDays{gap:4px}
+#visitDays span{flex:1;line-height:32px;background:#423369;border-radius:8px;color:#dfdbff}
+#visitDays .visited,#cocoRoom .earned,#cocoRoom #chestChoices button{color:#cbfff6;background:#09585d;border-color:#76dfcc}
+#roomAlbum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#cocoRoom #roomAlbum button{min-height:62px}
+#memoryDetail{margin:10px auto;padding:10px;background:#382861;border-radius:14px}
+#cocoRoom #memoryWhy{font-size:.92em}
+#rubyPhoto{width:100%;height:auto;border-radius:12px}
+@media(max-width:355px){#roomAlbum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#roomScene *{animation:none!important}}
+
+#cocoRoom label span{color:#dddcff;font:700 13px/1.35 system-ui;letter-spacing:.03em}
+#powerBox{overflow:auto;max-height:94vh;max-height:94dvh}
+#cocoRoom #roomAlbum button.locked{background:#251d49;color:#e3defc}
+#cocoRoom #roomAlbum button.earned{box-shadow:inset 0 2px #8df3d733}
+</style><dialog id="cocoRoom" aria-labelledby="roomTitle">
+<header><h2 id="roomTitle"></h2><button id="leaveRoom" type="button">×</button></header>
+<div id="roomCard">
+ <div id="roomScene"></div><div id="roomPet"></div>
+ <span id="roomToken"></span><strong id="bondStage"></strong>
+</div>
+<p id="roomHello"></p>
+<progress id="bondMeter" max="10"></progress>
+<small id="bondTip"></small>
+<div class="roomPair"><label><span id="poseText"></span><select id="roomPose"></select></label><label><span id="placeText"></span><select id="roomPlace"></select></label></div>
+<h3 id="returnTitle"></h3><div id="visitDays"></div><small id="returnTip"></small>
+<div class="roomPair" id="chestChoices"><button id="roomMoon"></button><button id="roomSun"></button></div>
+<h3 id="albumTitle"></h3><div id="roomAlbum"></div>
+<div hidden id="memoryDetail"><button id="hideMemory">×</button><div id="photoPlace"></div><img id="rubyPhoto" hidden><p id="memoryWhy"></p></div>
+<small id="roomNotice" role="status"></small>
+</dialog>
+<style>body{--gold:#ffdf89;--sea:#062e36;--edge:#69c7bd;background:#062d37}
+body.rubyHome{background:linear-gradient(180deg,#26bedf,#ffebae 42%,#0a7c87 53%,#023747 75%,#011e2b)}
+body.rubyHome #sky{visibility:hidden}
+body.rubyHome #home{position:relative;isolation:isolate}
+body.rubyHome #brand{position:relative;overflow:visible}
+body.rubyHome #brand:before{content:'';position:absolute;inset:-28% -15% -22%;z-index:-1;background:url(isla.svg) center top / 100% auto no-repeat;pointer-events:none;mask-image:linear-gradient(transparent,#000 15% 87%,transparent),linear-gradient(90deg,transparent,#000 13% 87%,transparent);mask-composite:intersect}
+body.rubyHome #brand h1,#game aside h1{color:#fff3a7!important;-webkit-text-fill-color:#fff3a7!important;-webkit-text-stroke:.05em #96224c;paint-order:stroke fill;text-shadow:0 .055em #f79727,0 .11em #af2453,0 .15em .16em #44152d77!important;letter-spacing:-.05em;z-index:2}
+body.rubyHome #brand h1 span,#game aside h1 span{color:#ffcf61;-webkit-text-fill-color:#ffcf61}
+body.rubyHome #brandArt .gemStage,body.rubyHome #brandArt>ellipse,body.rubyHome #brandArt>g:not(.float){opacity:0}
+body.rubyHome #brandArt{overflow:visible}
+body.rubyHome #mascot{transform:scale(1.22);transform-origin:center 53%;filter:drop-shadow(0 5px 5px #00344a66)}
+body.rubyHome #welcome{background:linear-gradient(#024654ed,#032931f7)!important;border:1px solid #95f4e378!important;box-shadow:0 12px 25px #00263844!important;border-radius:26px;color:white}
+body #home #welcome button,body #game button,body #game .card,#home #welcome #difficulty>div{background:linear-gradient(150deg,#105364,#052c37)!important;border:1px solid var(--edge)!important;box-shadow:inset 0 1px #fff2,0 3px #011b27!important;color:white!important;text-shadow:none!important;border-radius:14px}
+body #home #welcome #start,body #game nav button[data-key=" "]{color:#522800!important;background:linear-gradient(#fff29b,#ffb524)!important;border:1px solid #ffeb89!important;box-shadow:0 4px #b85b19,0 6px 12px #07202155!important;text-shadow:none!important;font-weight:900}
+body #home #welcome #adventure,body #game #pieces{background:linear-gradient(135deg,#0c5251,#032729)!important;border-color:#e6bf71!important}
+body #home #welcome #difficulty input:checked+span{background:#aaffeb!important;color:#05353c!important;text-shadow:none;box-shadow:none}
+body #home #welcome button:active,body #game button:active{filter:brightness(1.3);transform:translateY(2px)}
+body #home #welcome #difficulty legend,body #game #scoreCard label,body #game #level,body #game #queue>span,body #game #hold span,body #game #remaining{color:var(--gold)!important}
+body #game #frame[data-board="level"]{background:#052d32!important;border-color:#f3cb7e!important;box-shadow:0 0 0 2px #12313f,0 8px 18px #00182199!important}
+body #game #progress::-webkit-progress-value{background:linear-gradient(90deg,#ffb338,#ffef96)}
+body #game #queue div:first-of-type{box-shadow:inset 0 0 0 1px #ffda7e!important;background:#ffcd5517!important}
+body #game nav,body #game #actions,body #game #gameActions{background:transparent!important;box-shadow:none!important;border:none!important;backdrop-filter:none!important}
+body #game nav button{border-radius:13px!important}
+body #game #catchCoco{background:#b31c59!important}
+body #game footer{background:#01262ac9;border-radius:12px}
+body #game #hint{color:white}
+body #game #score{color:#fff4b6}
+body #home #welcome #portalLinks{display:flex;justify-content:space-evenly;grid-column:1/-1;gap:8px}
+body #home #welcome #portalLinks>*{flex:1;display:grid;place-items:center;min-height:44px;font:700 14px system-ui;color:#b9ffef;text-decoration:underline}
+@media (orientation:portrait) and (min-height:710px){
+body #game nav{grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-template-rows:48px 45px!important;height:104px!important;align-self:start;padding:0!important;gap:6px!important}
+body #game nav button{min-width:0!important;height:100%!important;min-height:0!important}
+body #game nav button[data-key=" "]{grid-column:1/-1;width:100%!important;flex-direction:row;gap:8px;font-size:17px}
+body #game:not([hidden]){padding-bottom:40px}
+}
+@media (orientation:portrait){
+body.rubyHome #home #brand:before{background-size:100% 100%}
+body.rubyHome #home #brand h1{font-size:min(19vw,9vh)}
+body.rubyHome #home #brand #mascot{width:min(52%,23vh);margin-bottom:3%}
+}
+@media(max-height:500px) and (orientation:landscape){body.rubyHome #home #brand:before{inset:-6%;background-size:100% 100%}body.rubyHome #mascot{transform:scale(1.08)}}
+@media(prefers-reduced-motion:no-preference){body.rubyHome #brand .float{animation:rubyFloat 4s ease-in-out infinite alternate}}
+@keyframes rubyFloat{to{transform:translateY(-8px)}}
+body.rubyHome:before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(#2bbddc,#ffeaac 36%,#097682 49%,#013345 68%,#011e2b);z-index:0}
+body.rubyHome #home #brand:before{inset:-12% 0 -7%;background-size:100% 100%;mask-image:linear-gradient(transparent,#000 17% 90%,transparent);pointer-events:none}
+body.rubyHome #home #brand:after{content:"";position:absolute;inset:-12% 0 -7%;background:url(isla.svg) center/100% 100% no-repeat;z-index:-1;pointer-events:none}
+body.rubyHome #home #brand:before{display:none}
+body.rubyHome #brand #brandArt{z-index:0}
+body.rubyHome #home #mascot{z-index:1}
+body.rubyHome #home #brand h1{z-index:2}
+body:not(.rubyHome) #game:before{content:"";position:fixed;inset:0;background:#001d2d88;pointer-events:none;z-index:-1}
+@media(min-width:650px){body.rubyHome #home #brand:after{mask-image:linear-gradient(90deg,transparent,#000 12% 88%,transparent)}}
+/* Compact home. Keep the existing buttons, focus handlers and saved preferences. */
+body.rubyHome #home #welcome{position:static!important;background:none!important;border:0!important;box-shadow:none!important;padding:0 6px!important;gap:clamp(7px,1.6vh,15px)!important;overflow:visible!important}
+body.rubyHome #home #welcome:before,body.rubyHome #home #welcome:after,#welcome #shopCount,#welcome #dayCount,#welcome #starCount{display:none!important}
+#home #welcome #rubyTop{position:absolute;inset:8px 6px auto;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:5}
+#home #welcome #rubyTop button{pointer-events:auto;font:700 15px system-ui;min-height:48px;min-width:48px;padding:0 14px;border-radius:20px!important}
+#home #welcome #rubyTop #preferencesButton{margin:0;padding:0}
+#home #welcome #rubyLinks{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:16px}
+body #home #welcome #rubyLinks button,body #home #welcome #rubyLinks a{display:grid;place-items:center;min-height:44px;font:700 15px system-ui;background:none!important;box-shadow:none!important;border:0!important;color:#fff;text-decoration:none;padding:0 8px}
+body #home #welcome #rubyLinks a:after{content:none}
+body #home #welcome #rubyLinks a{border-right:1px solid #fff5!important;padding-right:24px}
+body #home #welcome #start{font-size:clamp(20px,3vh,26px);min-height:clamp(50px,8vh,72px);margin:0 0 5px}
+body #home #welcome #start.resumeGame{font-size:clamp(15px,4vw,20px)}
+body #home #welcome #adventure,body #home #welcome #dailyButton,body #home #welcome #shopButton{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;padding:0 clamp(10px,4vw,20px)!important;min-height:clamp(48px,8vh,72px);border-radius:18px!important;border:1px solid #75dedf8c!important}
+body #home #welcome #adventure:after{content:'›';font:26px system-ui;margin-left:auto;color:var(--gold);position:static;background:none}
+body #home #welcome .shortName{font:700 clamp(14px,4vw,18px) system-ui;color:#fff}
+body #home #welcome button>svg{width:26px!important;height:26px!important;flex:none}
+#preferences #rubyBest{display:flex;justify-content:center;align-items:center;gap:6px;color:#ffdd85;font:700 16px system-ui;margin:6px}
+#preferences #rubyBest svg{width:24px}
+#preferences #difficulty{margin:8px 0;padding:0;border:0;width:100%;color:white}
+#preferences #difficulty label span{display:grid;place-items:center;min-height:48px}
+#preferences #difficulty legend{color:#ffdc91}
+#preferences #difficulty input:checked+span{background:#9affe6;color:#00363d;text-shadow:none}
+body.rubyHome #home #brand:after{left:calc((100% - 100vw)/2);right:calc((100% - 100vw)/2);top:-24%;bottom:-7%;background-size:min(100vw,600px) 100%}
+@media (orientation:portrait){
+ body.rubyHome #home{padding-top:58px!important;padding-bottom:4px!important;gap:clamp(9px,2vh,18px)!important}
+ body.rubyHome #home #brand{gap:4px;margin:0}
+ body.rubyHome #home #brand h1{font-size:min(19vw,9.3vh)}
+ body.rubyHome #home #brand #mascot{width:min(60%,27vh);margin:0}
+}
+@media (max-height:700px) and (orientation:portrait){
+ body.rubyHome #home #brand #mascot{width:min(48%,22vh)}
+ body.rubyHome #home #brand h1{font-size:8vh}
+}
+@media (orientation:landscape){
+ body.rubyHome #home #brand:after{inset:-8% 0 -12%;background-size:100% 100%}
+}
+@media (orientation:landscape) and (max-height:530px){
+ #home #welcome #rubyTop{width:35%;top:0}
+ body.rubyHome #home #brand{padding-top:46px}
+ body.rubyHome #home #brand #mascot{width:min(46%,33vh)}
+ body.rubyHome #home #brand h1{font-size:min(9vw,13vh)}
+ body.rubyHome #home #welcome{gap:7px!important}
+ body.rubyHome #home #welcome .shortName{font-size:14px}
+ body #home #welcome #adventure,body #home #welcome #dailyButton,body #home #welcome #shopButton{padding:0 8px!important;gap:5px}
+}
+#options .rubyMixer{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;color:#fff;font:700 15px system-ui;margin:6px 0}
+#options .rubyMixer input{grid-column:1/-1;width:100%;margin:0;min-height:44px;accent-color:#ffcf61;touch-action:pan-y}
+body #home #welcome #dailyButton,body #home #welcome #shopButton{flex-direction:row!important;justify-content:center;padding:0 6px!important;gap:6px!important}
+body.rubyHome #home #brand:after{bottom:-3%}
+@media (orientation:portrait) and (max-width:355px){body #home #welcome #dailyButton .shortName{font-size:13px}}
+body #home #welcome #rubyLinks button,body #home #welcome #rubyLinks a{min-height:48px}
+body #home #welcome #rubyLinks button:focus-visible,body #home #welcome #rubyLinks a:focus-visible{outline:2px solid #ffdc7f}
+@media (orientation:landscape) and (min-height:531px){
+ body.rubyHome #home #welcome #rubyTop{position:static;grid-column:1/-1;width:100%}
+}
+body.rubyHome #preferences{background:linear-gradient(145deg,#08535d,#05282e)!important;border-color:#78cabf!important}
+body.rubyHome #preferences button:not([data-lang]){background:linear-gradient(145deg,#0d5258,#073039)!important;border-color:#7ac8be}
+body.rubyHome #preferences #difficulty>div{background:#01252c;color:white}
+body.rubyHome #preferences #difficulty input:not(:checked)+span{color:white}
+body.rubyHome #preferences #difficulty input:focus-visible+span{outline:2px solid #ffc96a}
+@media(min-height:710px) and (orientation:portrait){body #game nav button[data-key=" "]{height:48px!important}}
+</style><style>#world5,#openPGS,#connect5,#notice5{display:none!important}</style><script src="juego.js"></script><script defer src="coco.js"></script></html>

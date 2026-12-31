@@ -1,4 +1,5 @@
-const $=id=>document.getElementById(id), ctx=$('board').getContext('2d')
+const $=id=>document.getElementById(id), ctx=$('board').getContext('2d',{alpha:false})
+let companionDirty=true,companionReady=false
 const colors=['#ff286b','#21c2ff','#ffae09','#1cdda1','#ab53fb']
 // Una textura por color. Los símbolos animados se pintan encima.
 const gemSprites=[]
@@ -10,7 +11,15 @@ const crystalTones=[
  ['#013a55','#00796a','#00d584','#60ffbe','#c9ffe1'],
  ['#40147c','#6a19ca','#ad40ff','#d893ff','#f2d3ff']
 ]
+const rubyJewels=Array.from({length:5},(_,k)=>{
+ const image=new Image()
+ image.onload=()=>{gemSprites.length=0;if(!document.getElementById('game').hidden&&piece)draw()}
+ image.src='g3'+k+'.svg'
+ return image
+})
 function paintSkin(c,x,y,k,style){
+ const jewel=rubyJewels[k]
+ if(style==='classic'&&jewel?.naturalWidth){c.drawImage(jewel,x,y,100,100);return}
  const [deep,low,base,light,high]=crystalTones[k]
  c.save()
  c.translate(x+50,y+50)
@@ -138,6 +147,89 @@ function gem(c,x,y,k){
  }
  c.drawImage(sprite,x,y)
 }
+const earlyText=(es,en)=>gemEnglish?localWord(en):es
+let markGems=false,holdLesson='',holdShown=false
+try{markGems=localStorage.getItem('gemita.symbols.v1')==='1'}catch{}
+const markSet=['●','◆','▲','■','✚']
+function markGem(c,x,y,k,power){
+ if(!markSet[k])return
+ c.save()
+ c.translate(x+(power?23:50),y+(power?22:50))
+ c.textAlign='center';c.textBaseline='middle'
+ c.font='bold '+(power?32:44)+'px sans-serif'
+ c.strokeStyle='#1f1437';c.lineWidth=9;c.lineJoin='round'
+ c.fillStyle='#fff'
+ c.strokeText(markSet[k],0,0);c.fillText(markSet[k],0,0)
+ c.restore()
+}
+function holdAdvice(){
+ return holdUsed&&holdLesson===runId&&state==='running'?
+  earlyText('Coloca una pieza para volver a usar Reserva.','Place a piece to use Hold again.'):''
+}
+function teachHold(){
+ if(holdShown)return
+ holdShown=true;holdLesson=runId
+}
+function previewLabels(){
+ const tip=holdAdvice()
+ const live=$('holdStatus')
+ if(live&&live.textContent!==tip)live.textContent=tip
+ if(!holdUsed)holdLesson=''
+ const queueTitle=$('queue').firstElementChild
+ const label=earlyText('Siguiente','Next')
+ const names=gemEnglish?[localWord('pink'),localWord('blue'),localWord('orange'),localWord('green'),localWord('purple'),localWord('stone'),localWord('cracked stone')]:['rosa','azul','naranja','verde','morada','piedra','piedra agrietada']
+ for(const [i,id] of ['next','second','third'].entries()){
+  const node=$(id),item=queue[i]
+  if(node.previewItem===item&&node.previewEnglish===gemEnglish)continue
+  node.previewItem=item;node.previewEnglish=gemEnglish
+  node.setAttribute('aria-label',earlyText('Próxima pieza ','Upcoming piece ')+(i+1)+'. '+item.cells.map(v=>names[v[2]]).join(', '))
+ }
+ if(queueTitle.textContent!==label)queueTitle.textContent=label
+}
+function helpCard(id,tip){
+ const card=$(id)
+ card.open=false
+ card.hidden=!tip
+ card.querySelector('summary').textContent=earlyText('¿Qué puedo probar?','What can I try?')
+ card.querySelector('p').textContent=tip
+}
+function classicOptions(){
+ helpCard('classicHelp',earlyText('La siguiente pieza no tenía espacio para entrar. Mantén bajo el centro y usa Reserva si la pieza no encaja.','The next piece had no room to enter. Keep the middle low and use Hold if a piece does not fit.'))
+ $('finish').prepend($('endTitle'),$('finalPoints'),$('replay'))
+ $('replay').textContent=earlyText('↻ Reintentar','↻ Retry')
+ $('classicMap').textContent=earlyText('Mapa de Aventura','Adventure map')
+ $('finish').scrollTop=0
+}
+function missionOptions(won,limit){
+ helpCard('questHelp',won?'':limit?
+  earlyText('Agotaste las piezas. Prioriza el objetivo y usa Reserva antes de gastar un movimiento.','Out of pieces. Focus on the goal and use Hold before spending a move.'):
+  earlyText('Deja espacio en el centro y busca una cascada para despejar varias alturas.','Leave room in the centre and set up a cascade to clear multiple heights.'))
+}
+function installFirstMinutes(){
+ const status=document.createElement('span')
+ status.id='holdStatus';status.setAttribute('role','status')
+ $('levelCard').append(status)
+ $('hold').setAttribute('aria-describedby',status.id)
+ const labels=()=>{
+  $('gemMarks').textContent=earlyText('Símbolos en las gemas','Gem symbols')+' · '+(markGems?earlyText('Sí','On'):earlyText('No','Off'))
+  $('gemMarks').setAttribute('aria-pressed',String(markGems))
+  $('chainLab').textContent=earlyText('Practicar una cascada','Practise a cascade')
+  $('duoLab').textContent=earlyText('Laboratorio · Dos gemas','Lab · Two gems')
+  for(const [i,id] of ['next','second','third'].entries()){
+   $(id).setAttribute('role','img')
+   $(id).setAttribute('aria-label',earlyText('Próxima pieza ','Upcoming piece ')+(i+1))
+  }
+ }
+ labels()
+ window.addEventListener('gem-language',labels)
+ $('classicMap').onclick=()=>{saveResult();showMap(canPlay(selectedQuest)?selectedQuest:0)}
+ $('gemMarks').onclick=()=>{
+  markGems=!markGems
+  try{localStorage.setItem('gemita.symbols.v1',markGems?'1':'0')}catch{progressWarning()}
+  trimBoardCache();labels()
+ }
+}
+
 let queue,held,holdUsed,lockResets
 function advanceQueue(){
  const active=queue.shift()
@@ -153,6 +245,7 @@ function reserve(){
  held={x:piece.startX,y:0,cells:piece.original,startX:piece.startX,original:piece.original}
  piece=previous||advanceQueue()
  holdUsed=true
+ teachHold()
  lockResets=0
  actionSound('turn')
  schedule()
@@ -160,7 +253,429 @@ function reserve(){
  animateUI($('heldPiece'),[{transform:'translateY(-15%) scale(.6)',opacity:.4},{transform:'translateY(3%) scale(1.05)',offset:.7},{transform:'none',opacity:1}],220)
 }
 $('hold').onclick=reserve
+let coachRun=false,firstClassic=false
 let grid,piece,next,state,points,timer,chain=0,runId,effectsOff=false
+function leagueRules(){
+ const modes=['classic','adventure','assisted'],levels=['easy','normal','hard']
+ const validName=n=>typeof n==='string'&&/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,17}$/u.test(n)
+ const profile=p=>p&&validName(p.name)&&[0,1,5,8,12,16].includes(p.avatar)&&[0,1,2,3].includes(p.frame)&&typeof p.country==='string'&&/^(?:[A-Z]{2})?$/.test(p.country)
+ const score=r=>r&&typeof r.run==='string'&&/^[a-z0-9]{1,20}-[a-z0-9]{1,20}$/.test(r.run)&&modes.includes(r.mode)&&levels.includes(r.level)&&Number.isSafeInteger(r.points)&&r.points>=0&&r.points<=1e9&&Number.isSafeInteger(r.time)&&r.time>0&&Number.isInteger(r.stars)&&r.stars>=0&&r.stars<=3
+ function rank(entries,filter,now=Date.now()){
+  const d=new Date(now),mid=d.setUTCHours(0,0,0,0)
+  const start={day:mid,week:mid-((d.getUTCDay()+6)%7)*86400000,month:Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1),all:0}[filter.period]
+  const best=new Map()
+  for(const r of entries){
+   if(r.level!==filter.level||r.mode!==filter.mode||r.time<start||r.time>now||filter.country&&r.country!==filter.country)continue
+   const prev=best.get(r.id)
+   if(!prev||r.points>prev.points||r.points===prev.points&&r.time<prev.time)best.set(r.id,r)
+  }
+  return [...best.values()].sort((a,b)=>b.points-a.points||a.time-b.time||a.id.localeCompare(b.id))
+ }
+ return {modes,levels,validName,profile,score,rank}
+}
+if(typeof module!=='undefined')module.exports=leagueRules
+
+const rules5=leagueRules(),tr5=(es,en)=>gemEnglish?localWord(en):es
+const user5='gemita.profile.v1.',game5='gemita.match.v1.',active5='gemita.active.v1'
+const lab5=location.protocol==='http:'&&location.hostname==='127.0.0.1'
+function read5(key){
+ try{return JSON.parse(localStorage.getItem(key))}catch{return null}
+}
+function list5(prefix){
+ const values=[]
+ try{for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i)
+  if(k?.startsWith(prefix))values.push(read5(k))
+ }}catch{}
+ return values
+}
+function getPlayer(id){
+ const p=id&&read5(user5+id)
+ return rules5.profile(p)&&p.id===id?p:null
+}
+let activePlayer=getPlayer(read5(active5))?.id||'',runPlayer='',draft5,remote5=false,version5=0
+const club5=$('club'),status5=$('status5')
+function clubLabels(){
+ $('openPlayer').textContent='✦ '+(getPlayer(activePlayer)?.name||tr5('Mi perfil','My profile'))
+ $('openLeague').textContent=tr5('Clasificación','Leaderboard')
+ $('back5').textContent=tr5('Volver','Back')
+}
+// Rebuild from the durable log once. Keep pending submissions separately.
+let history5=null,historySize5=-1
+const pending5=new Map()
+function indexMatch5(key,row){
+ if(rules5.score(row))history5.set(key,row)
+ else history5.delete(key)
+ if(rules5.score(row)&&row.pendingGames)pending5.set(key,row)
+ else pending5.delete(key)
+}
+function ensureHistory5(){
+ try{
+  if(history5&&historySize5===localStorage.length)return
+  history5=new Map();pending5.clear()
+  const size=localStorage.length
+  for(let i=0;i<size;i++){
+   const k=localStorage.key(i)
+   if(k?.startsWith(game5))indexMatch5(k,read5(k))
+  }
+  historySize5=size
+ }catch{history5=new Map();historySize5=-1;pending5.clear()}
+}
+function saveMatch5(row){
+ const key=game5+row.run
+ const before=localStorage.length
+ localStorage.setItem(key,JSON.stringify(row))
+ if(history5){
+  indexMatch5(key,row)
+  if(historySize5===before)historySize5=localStorage.length
+ }
+}
+window.addEventListener('storage',e=>{
+ if(e.key===null||e.key.startsWith(game5))history5=null
+})
+function matches5(){ensureHistory5();return Array.from(history5.values())}
+function record5(mode,stars=0){
+ if(!getPlayer(runPlayer))return
+ const r={id:runPlayer,run:runId,points,mode,level:difficulty,time:Date.now(),stars}
+ if(!rules5.score(r)||read5(game5+runId))return
+ try{
+  if(mode==='classic'&&gameBinding&&gameBinding===bindingFor(runPlayer)&&startingLevel===1&&points>0){
+   r.pendingGames=gameBinding;r.start=1
+  }
+  saveMatch5(r)
+  if(r.pendingGames)drainGames()
+  if(lab5&&read5('league.on.'+runPlayer))sync5(runPlayer).catch(()=>{})
+ }catch{progressWarning()}
+}
+function select5(id,title,items,selected){
+ const el=$(id)
+ el.setAttribute('aria-label',title)
+ el.replaceChildren(...items.map(([value,label])=>new Option(label,value)))
+ el.value=selected
+ if(el.selectedIndex<0)el.selectedIndex=0
+}
+function countries5(){
+ const codes='AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BM BN BO BQ BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WS YE YT ZA ZM ZW'.split(' ')
+ const n=Intl.DisplayNames&&new Intl.DisplayNames([uiLanguage],{type:'region'})
+ return codes.map(c=>[c,n?.of(c)||c]).sort((a,b)=>a[1].localeCompare(b[1]))
+}
+function portrait5(p){
+ const img=new Image()
+ img.className='p5pic ring'+p.frame
+ img.src='coco-'+p.avatar+'.webp';img.alt='Coco'
+ return img
+}
+function frame5(){
+ const labels=gemEnglish?[localWord('Classic'),localWord('Ruby'),localWord('Aurora'),localWord('Gold')]:['Clásico','Rubí','Aurora','Dorado']
+ const open=[true,chestWon(0),chestWon(1),totalStars()>=100]
+ $('portrait').replaceChildren(portrait5(draft5))
+ $('avatars5').replaceChildren(...[0,1,5,8,12,16].map((avatar,i)=>{
+  const b=document.createElement('button')
+  b.append(portrait5({avatar,frame:0}));b.setAttribute('aria-label','Coco '+(i+1))
+  b.setAttribute('aria-pressed',String(avatar===draft5.avatar))
+  b.onclick=()=>{draft5.avatar=avatar;frame5();$('avatars5').children[i].focus()}
+  return b
+ }))
+ $('frames5').replaceChildren(...labels.map((label,i)=>{
+  const b=document.createElement('button')
+  b.disabled=!open[i]&&i!==getPlayer(draft5.id)?.frame
+  b.textContent=(b.disabled?'🔒 ':'')+label
+  b.setAttribute('aria-pressed',String(draft5.frame===i))
+  b.onclick=()=>{draft5.frame=i;frame5();$('frames5').children[i].focus()}
+  return b
+ }))
+ $('frameRule').textContent=tr5('Rubí y Aurora al completar sus islas · Dorado con 100 ★','Ruby and Aurora for clearing each island · Gold at 100 ★')
+}
+function profile5(id){
+ const p=getPlayer(id)
+ draft5=p?{...p}:{id:'',name:'',country:'',avatar:0,frame:0}
+ const nick=tr5('Apodo','Nickname')
+ $('alias5').value=draft5.name;$('alias5').placeholder=nick;$('alias5').setAttribute('aria-label',nick)
+ const country=tr5('País opcional','Optional country')
+ select5('nation5',country,[['',country],...countries5()],draft5.country)
+ const runs=matches5().filter(r=>r.id===draft5.id)
+ let best=0
+ for(const r of runs)best=Math.max(best,r.points)
+ $('stats5').textContent=tr5('Partidas ','Games ')+runs.length+tr5(' · Récord ',' · Best ')+best+' · '+runs.filter(r=>r.stars>0).length+tr5(' victorias',' wins')+'\n'+tr5('Dispositivo · ','Device · ')+stars.filter(Boolean).length+'/40 · '+totalStars()+'/120 ★'
+ $('save5').textContent=tr5('Guardar y usar','Save and use')
+ $('guest5').textContent=tr5('Jugar como invitado','Play as guest')
+ status5.textContent=tr5('Solo en este dispositivo. Usa un apodo sin datos personales.','On this device only. Avoid personal details.')
+ frame5()
+}
+$('openPlayer').onclick=()=>{
+ ++version5 // Discard leaderboard replies before reusing the status area.
+ $('identity').hidden=false;$('league').hidden=true
+ $('clubTitle').textContent=tr5('Perfil de jugador','Player profile')
+ select5('who',$('clubTitle').textContent,[['',tr5('＋ Nuevo perfil','＋ New profile')],...list5(user5).filter(rules5.profile).map(p=>[p.id,p.name])],activePlayer)
+ profile5($('who').value)
+ club5.showModal();club5.scrollTop=0
+}
+$('who').onchange=()=>profile5($('who').value)
+function activate5(p){
+ try{
+  if(p)localStorage.setItem(user5+p.id,JSON.stringify(p))
+  localStorage.setItem(active5,JSON.stringify(p?.id||''))
+  activePlayer=p?.id||''
+  clubLabels();club5.close();if(gamesBridge)drainGames()
+ }catch{status5.textContent=tr5('No se pudo guardar','Unable to save')}
+}
+$('save5').onclick=()=>{
+ const name=$('alias5').value.trim().normalize('NFC')
+ if(!rules5.validName(name)){status5.textContent=tr5('Usa de 1 a 18 letras o números, espacios, punto, guion o guion bajo.','Use 1–18 letters or numbers, spaces, dots, dashes or underscores.');return}
+ if(list5(user5).some(p=>p?.id!==draft5.id&&p?.name?.toLowerCase()===name.toLowerCase())){status5.textContent=tr5('Apodo en uso','Nickname taken');return}
+ activate5({...draft5,name,id:draft5.id||crypto.randomUUID(),country:$('nation5').value})
+}
+$('guest5').onclick=()=>activate5(null)
+$('back5').onclick=()=>club5.close()
+
+function sync5(id,filter=null,remove=false){
+ return navigator.locks.request('league.test.'+id,async()=>{
+  if(!remove&&!read5('league.on.'+id))throw Error('disabled')
+  const result=await send5(id,filter,remove)
+  if(remove)localStorage.removeItem('league.on.'+id)
+  return result
+ })
+}
+async function send5(id,filter,remove){
+ if(!lab5)throw Error('offline')
+ const p=getPlayer(id)
+ if(!p)throw Error('player')
+ let key=read5('league.key.'+id)
+ if(!key){key=crypto.randomUUID();localStorage.setItem('league.key.'+id,JSON.stringify(key))}
+ const {name,avatar,frame,country}=p
+ const runs=remove?[]:matches5().filter(r=>r.id===id).map(({id,...r})=>r)
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000)
+ try{
+  const res=await fetch('/league',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({name,avatar,frame,country,runs,filter,remove}),signal:controller.signal})
+  if(!res.ok)throw Error('sync')
+  return await res.json()
+ }finally{clearTimeout(timeout)}
+}
+function drawRanks5(rows,position){
+ $('position5').textContent=position?tr5('Tu puesto · #','Your place · #')+position:tr5('Sin puesto','Unranked')
+ $('rows5').replaceChildren()
+ if(!rows.length)$('rows5').textContent=tr5('Sin resultados para estos filtros.','No results for these filters.')
+ for(const [j,p] of rows.entries()){
+  const row=document.createElement('div'),nick=document.createElement('span'),score=document.createElement('b')
+  row.className='r5'+(position===j+1?' my5':'')
+  nick.textContent=p.name+(p.country?' · '+p.country:'')
+  score.textContent=p.points.toLocaleString(uiLanguage)
+  row.append(String(j+1),portrait5(p),nick,score)
+  $('rows5').append(row)
+ }
+}
+async function league5(force=false){
+ const token=++version5
+ const filter={mode:$('division5').value,level:$('level5').value,period:$('period5').value,country:$('region5').value}
+ $('local5').setAttribute('aria-pressed',String(!remote5))
+ $('world5').setAttribute('aria-pressed',String(remote5))
+ $('connect5').hidden=true
+ $('rows5').replaceChildren();$('position5').textContent='';status5.textContent=''
+ gameFilters(!!gamesBridge&&remote5)
+ const n=$('notice5')
+ if(!remote5){
+  n.textContent=tr5('Perfiles locales · Partidas terminadas · UTC','Local profiles · Finished games · UTC')
+  const rows=rules5.rank(matches5().flatMap(r=>{
+   const p=getPlayer(r.id);return p?[{...p,...r}]:[]
+  }),filter)
+  drawRanks5(rows,rows.findIndex(r=>r.id===activePlayer)+1)
+  return
+ }
+ if(gamesBridge)return gamesPanel(token,force===true)
+ n.textContent=tr5('Prototipo · Sin clasificación pública','Prototype · No public leaderboard')
+ if(!lab5){status5.textContent=tr5('Tus récords siguen en este dispositivo. El servicio mundial aún no está conectado.','Records stay on this device. The global service is not connected yet.');return}
+ if(!activePlayer){status5.textContent=tr5('Elige un perfil primero.','Select a profile first.');return}
+ const enabled=read5('league.on.'+activePlayer)
+ $('connect5').hidden=false
+ $('connect5').textContent=enabled?tr5('Retirar mis resultados','Remove my results'):tr5('Compartir en la prueba local','Join local test')
+ if(!enabled){status5.textContent=tr5('Solo en este equipo. Comparte apodo, avatar, marco, país y resultados de tu perfil.','This computer only. Share nickname, avatar, frame, country and results.');return}
+ status5.textContent=tr5('Sincronizando…','Syncing…')
+ try{
+  const {rows,position}=await sync5(activePlayer,filter)
+  if(token!==version5)return
+  status5.textContent=tr5('Prueba local · UTC','Local test · UTC')
+  drawRanks5(rows,position)
+ }catch{if(token===version5)status5.textContent=tr5('Sin conexión. Reintentaremos al volver.','Offline. Will retry on reconnect.')}
+}
+$('connect5').onclick=async()=>{
+ if(gamesBridge)return linkGames()
+ const id=activePlayer,key='league.on.'+id
+ $('connect5').disabled=true
+ try{
+  if(read5(key)){await sync5(id,null,true)}
+  else localStorage.setItem(key,'true')
+  await league5()
+ }catch{status5.textContent=tr5('No se pudo completar. Reintenta.','Could not finish. Retry.')}
+ finally{$('connect5').disabled=false}
+}
+$('openLeague').onclick=()=>{
+ $('identity').hidden=true;$('league').hidden=false;remote5=false
+ $('clubTitle').textContent=tr5('Clasificación','Leaderboard')
+ $('local5').textContent=tr5('Dispositivo','Device');$('world5').textContent=tr5('Mundial','World')
+ const options=(id,title,keys,labels,value)=>select5(id,title,keys.map((k,j)=>[k,labels[j]]),value)
+ options('division5',tr5('Modo','Mode'),rules5.modes,gemEnglish?[localWord('Classic'),localWord('Adventure'),localWord('With powers')]:['Clásico','Aventura','Con poderes'],'classic')
+ options('level5',tr5('Dificultad','Difficulty'),rules5.levels,gemEnglish?[localWord('Easy'),localWord('Normal'),localWord('Hard')]:['Fácil','Normal','Difícil'],difficulty)
+ options('period5',tr5('Periodo','Period'),['all','day','week','month'],gemEnglish?[localWord('All time'),localWord('Today'),localWord('This week'),localWord('This month')]:['Histórico','Hoy','Semana','Mes'],'all')
+ select5('region5',tr5('País','Country'),[['',tr5('Todos','All')],...countries5()],'')
+ league5();club5.showModal();club5.scrollTop=0
+}
+$('local5').onclick=()=>{remote5=false;league5()}
+$('world5').onclick=()=>{remote5=true;league5()}
+for(const id of ['division5','level5','period5','region5'])$(id).onchange=league5
+function retry5(){
+ if(!lab5)return
+ for(const p of list5(user5).filter(rules5.profile))if(read5('league.on.'+p.id))sync5(p.id).catch(()=>{})
+ if(club5.open&&!$('league').hidden&&remote5)league5()
+}
+window.addEventListener('online',retry5)
+window.addEventListener('load',retry5)
+window.addEventListener('storage',e=>{
+ if(e.key?.startsWith(user5)||e.key?.startsWith(game5)){
+  if(!$('records').hidden)clubLabels()
+  if(club5.open&&!$('league').hidden&&!remote5)league5()
+ }
+})
+
+
+// The native bridge exists only in the isolated Play Games build.
+const gamesBridge=window.GemitasPGS
+const bindingKey='gemita.pgs.v1'
+let gameBinding=null,requestId=0,retryCount=0,retryTimer,draining=null
+const responses=new Map()
+function bindingFor(id){
+ const b=read5(bindingKey)
+ return gamesBridge&&id&&b?.profile===id?b.link:null
+}
+if(gamesBridge)gamesBridge.onmessage=e=>{
+ try{
+  const data=JSON.parse(e.data)
+  responses.get(data.request)?.(data)
+ }catch{}
+}
+function callGames(op,profile,link,fields={}){
+ return new Promise(resolve=>{
+  const request=++requestId
+  function finish(data){clearTimeout(timer);responses.delete(request);resolve(data)}
+  const timer=setTimeout(()=>finish({status:'unavailable'}),op==='link'?120000:20000)
+  responses.set(request,finish)
+  try{gamesBridge.postMessage(JSON.stringify({...fields,op,request,profile,link}))}
+  catch{finish({status:'unavailable'})}
+ })
+}
+function queuedGames(id,link){
+ ensureHistory5()
+ return Array.from(pending5.values()).filter(r=>r.id===id&&r.mode==='classic'&&r.start===1&&r.points>0&&r.pendingGames===link)
+}
+function drainGames(){
+ if(!gamesBridge||document.hidden)return Promise.resolve('offline')
+ if(draining)return draining
+ const id=activePlayer,link=bindingFor(id)
+ if(!link)return Promise.resolve('local')
+ clearTimeout(retryTimer)
+ draining=(async()=>{
+  for(const r of queuedGames(id,link)){
+   if(id!==activePlayer||bindingFor(id)!==link||document.hidden)return 'local'
+   const {level,run,points,mode,start}=r
+   const response=await callGames('score',id,link,{level,run,points,mode,start})
+   if(response.status!=='ok')return response.status
+   const sent={...r,sentGames:true}
+   delete sent.pendingGames
+   saveMatch5(sent)
+  }
+  return 'ok'
+ })().catch(()=>'unavailable').then(status=>{
+  draining=null
+  if(status==='ok')retryCount=0
+  if(bindingFor(activePlayer)&&!document.hidden&&(activePlayer!==id||status==='ok'&&queuedGames(id,link).length))queueMicrotask(drainGames)
+  if(status==='unavailable'&&retryCount<4)retryTimer=setTimeout(drainGames,15000*2**retryCount++)
+  return status
+ })
+ return draining
+}
+function gameNotice(code){
+ if(code==='occupied')return tr5('Desvincula primero el otro perfil local.','Unlink the other local profile first.')
+ if(code==='signin'||code==='mismatch')return tr5('Revisa la cuenta de Play Juegos vinculada. Envío detenido.','Check the linked Play Games account. Uploads stopped.')
+ return tr5('Play Juegos no disponible. Tus récords siguen en el dispositivo.','Play Games unavailable. Your records stay on this device.')
+}
+function gameFilters(on){
+ for(const id of ['division5','region5'])$(id).hidden=on
+ const month=$('period5').querySelector('option[value="month"]')
+ if(month){month.hidden=month.disabled=on;if(on&&$('period5').value==='month')$('period5').value='all'}
+ for(const id of ['openPGS','refreshPGS','unlinkPGS'])$(id).hidden=true
+}
+let gamesRankStatus=null
+async function gamesPanel(token,force){
+ const id=activePlayer,link=bindingFor(id)
+ $('notice5').textContent=tr5('Play Juegos · Clásico desde nivel 1','Play Games · Classic from level 1')
+ if(!id){status5.textContent=tr5('Crea o selecciona un perfil en Mejores puntuaciones.','Select or create a profile in High scores.');return}
+ if(!link){
+  $('connect5').hidden=false
+  $('connect5').textContent=tr5('Vincular con Play Juegos','Link Play Games')
+  status5.textContent=read5(bindingKey)?.profile&&read5(bindingKey).profile!==id?gameNotice('occupied'):
+   tr5('Al vincular, se enviarán automáticamente tus nuevas puntuaciones de Clásico a Google con tu identidad de Play Juegos.','Linking automatically sends your new Classic scores to Google under your Play Games identity.')
+  return
+ }
+ const query={force,level:$('level5').value,period:$('period5').value}
+ $('openPGS').textContent=tr5('Ver tabla en Play Juegos','Open Play Games leaderboard')
+ $('refreshPGS').textContent=tr5('Actualizar','Refresh')
+ $('unlinkPGS').textContent=tr5('Desvincular','Unlink')
+ for(const k of ['openPGS','refreshPGS','unlinkPGS'])$(k).hidden=false
+ status5.textContent=tr5('Consultando tu puesto…','Checking rank…')
+ const sync=await drainGames()
+ if(token!==version5||bindingFor(id)!==link)return
+ const answer=await callGames('rank',id,link,query)
+ if(token!==version5||bindingFor(id)!==link)return
+ const pending=queuedGames(id,link).length
+ const state=answer.status==='ok'?(answer.stale?tr5('Último dato guardado','Cached result'):tr5('Clasificación de Play Juegos','Play Games leaderboard')):gameNotice(answer.status)
+ if(answer.status==='ok'){
+  $('position5').textContent=answer.rank>0?tr5('Tu puesto · #','Your place · #')+answer.rank:answer.points>0?tr5('Sin puesto público','No public rank'):tr5('Sin puntuación en este periodo','No score for this period')
+  if(answer.points>0)$('rows5').textContent=answer.points.toLocaleString(uiLanguage)+localWord(' pts')
+ }
+ const hint=answer.status==='ok'&&!answer.stale&&answer.points>0&&answer.rank===0?tr5('Google ha registrado tus puntos. Los perfiles privados no aparecen en la tabla mundial.','Google recorded your score. Private profiles do not appear on the global leaderboard.'):state
+ status5.textContent=hint+(pending?' · '+pending+tr5(' pendientes',' pending'):'')+(sync==='mismatch'?' · '+gameNotice(sync):'')
+ gamesRankStatus={token,text:status5.textContent}
+}
+async function linkGames(){
+ const id=activePlayer
+ if(!id||$('connect5').disabled)return
+ if(read5(bindingKey)?.profile&&read5(bindingKey).profile!==id){status5.textContent=gameNotice('occupied');return}
+ $('connect5').disabled=true
+ const result=await callGames('link',id,'')
+ $('connect5').disabled=false
+ if(result.status!=='ok'){if(club5.open&&!$('league').hidden&&remote5)status5.textContent=gameNotice(result.status);return}
+ try{localStorage.setItem(bindingKey,JSON.stringify({profile:id,link:result.link}))}
+ catch{await callGames('unlink',id,result.link);status5.textContent=tr5('No se pudo guardar.','Unable to save.');return}
+ if(club5.open&&!$('league').hidden&&remote5)league5()
+}
+$('refreshPGS').onclick=()=>league5(true)
+$('openPGS').onclick=async()=>{
+ const button=$('openPGS')
+ if(button.disabled)return
+ const token=version5
+ button.disabled=true
+ try{
+  const resp=await callGames('open',activePlayer,bindingFor(activePlayer),{level:$('level5').value,period:$('period5').value})
+  if(token!==version5)return
+  if(resp.status!=='ok')status5.textContent=gameNotice(resp.status)
+  else if(gamesRankStatus?.token===token)status5.textContent=gamesRankStatus.text
+ }finally{button.disabled=false}
+}
+$('unlinkPGS').onclick=async()=>{
+ const id=activePlayer,link=bindingFor(id)
+ if(!link||!await gemConfirm(tr5('¿Detener futuros envíos y cancelar los pendientes? Conservas tus récords locales y los ya enviados.','Stop uploads and cancel pending scores? Local records and previous uploads remain.')))return
+ if((await callGames('unlink',id,link)).status==='ok'){
+  localStorage.removeItem(bindingKey)
+  league5()
+ }
+}
+if(gamesBridge){
+ const resumeGames=()=>{if(!document.hidden){retryCount=0;drainGames()}}
+ window.addEventListener('online',resumeGames)
+ window.addEventListener('load',resumeGames)
+ document.addEventListener('visibilitychange',resumeGames)
+}
+
+
 const rankings={}
 for(const mode of ['easy','normal','hard','legacy']){
  const board=rankings[mode]={scores:[],lastResult:null}
@@ -179,7 +694,7 @@ try{
  if(oldBest>(old[0]?.points||0))old.unshift({id:'legacy',points:oldBest})
 }catch{}
 if(rankings.legacy.scores.length||rankings.legacy.lastResult){
- $('rankMode').add(new Option((gemEnglish?"History without difficulty":'Historial sin dificultad'),'legacy'))
+ $('rankMode').add(new Option((gemEnglish?localWord("History without difficulty"):'Historial sin dificultad'),'legacy'))
 }
 function updateBest(){
  const best=rankings[difficulty].scores[0]?.points??0
@@ -239,7 +754,7 @@ function syncProgress(){
  }catch{progressWarning()}
 }
 function progressWarning(){
- $('saveNotice').textContent=(gemEnglish?"Some progress could not be saved. Keep this tab open.":'No se pudo guardar todo el progreso. Evita recargar esta pestaña.')
+ $('saveNotice').textContent=(gemEnglish?localWord("Some progress could not be saved. Keep this tab open."):'No se pudo guardar todo el progreso. Evita recargar esta pestaña.')
  $('saveNotice').hidden=false
  $('progressWarning').hidden=false
 }
@@ -271,7 +786,7 @@ function persistProgress(mode){
  }catch{progressWarning();return false}
 }
 syncProgress()
-function saveScore(name=(gemEnglish?"Anonymous":'Anónimo'),final=false){
+function saveScore(name=(gemEnglish?localWord("Anonymous"):'Anónimo'),final=false){
  if(questRun)return
  const board=rankings[difficulty]
  const score={id:runId,points,name}
@@ -306,7 +821,7 @@ function announceLevel(){
   persistProgress(difficulty)
  }
  changeTheme()
- $('levelUp').textContent=(gemEnglish?"★ Level ":'★ ¡Nivel ')+level()+'! ★'
+ $('levelUp').textContent=(gemEnglish?localWord("★ Level "):'★ ¡Nivel ')+level()+'! ★'
  void $('levelCard').offsetWidth
  $('levelCard').classList.add('up')
  levelTimer=setTimeout(clearLevelUp,1400)
@@ -319,9 +834,9 @@ const shapes={
 let owners,serial,bag,specials,untilSpecial
 const specialGap=()=>5+Math.floor(Math.random()*5)
 const powerHints={
- cross:(gemEnglish?"✚ Match to clear its row and column.":'✚ Al formar línea, borra su fila y su columna.'),
- burst:(gemEnglish?"✴ Match to blast a 3 × 3 area.":'✴ Al formar línea, explota en una zona de 3 × 3.'),
- color:(gemEnglish?"◎ Match to clear all gems of its color.":'◎ Al formar línea, elimina todas las gemas de su color.')
+ cross:(gemEnglish?localWord("✚ Match to clear its row and column."):'✚ Al formar línea, borra su fila y su columna.'),
+ burst:(gemEnglish?localWord("✴ Match to blast a 3 × 3 area."):'✴ Al formar línea, explota en una zona de 3 × 3.'),
+ color:(gemEnglish?localWord("◎ Match to clear all gems of its color."):'◎ Al formar línea, elimina todas las gemas de su color.')
 }
 const powers=Object.keys(powerHints)
 const STONE=colors.length,CRACKED=STONE+1
@@ -352,6 +867,7 @@ function drawStone(c,x,y,cracked){
 function drawGem(c,x,y,k,power){
  if(k===STONE||k===CRACKED)return drawStone(c,x,y,k===CRACKED)
  gem(c,x,y,k)
+ if(markGems)markGem(c,x,y,k,power)
  if(!power)return
  const phase=reducedMotion.matches?0:performance.now()/1000
  const pulse=(1+Math.sin(phase*4))/2
@@ -449,7 +965,7 @@ function reset(fromLevel=1){
  clearLevelUp()
  runId=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
  grid=Array.from({length:14},()=>Array(8).fill(null))
- bag=[];serial=0
+ runPlayer=activePlayer;bag=[];serial=0;comboDrop=comboDate=0
  untilSpecial=specialGap()
  untilStone=stoneGap()
  specials=grid.map(row=>row.slice())
@@ -505,12 +1021,19 @@ let activeBoard=null
 
 // Un único fondo opaco para el tablero. Las miniaturas usan el mismo dibujo a su escala.
 const boardSurface=document.createElement('canvas')
-boardSurface.width=800
-boardSurface.height=1400
+boardSurface.width=boardSurface.height=0
 let surfaceReady=false
 function paintBoardSurface(c,cols,rows,style){
  const w=cols*100,h=rows*100,id=style?.id
- const [base,light,shade]=style?.tiles||theme.tiles
+ if(!style||id==='level'){
+ const wash=c.createLinearGradient(0,0,w,h)
+ wash.addColorStop(0,'#082e34');wash.addColorStop(1,'#03151e')
+ c.fillStyle=wash;c.fillRect(0,0,w,h)
+ c.strokeStyle='#94dacc36';c.lineWidth=3
+ for(let x=0;x<w;x+=100)for(let y=0;y<h;y+=100)c.strokeRect(x,y,100,100)
+ return
+ }
+ const [base,light,shade]=style.tiles||theme.tiles
  c.save()
  const wash=c.createLinearGradient(0,0,w*.32,h)
  wash.addColorStop(0,light);wash.addColorStop(.52,base);wash.addColorStop(1,shade)
@@ -615,6 +1138,7 @@ function paintBoardSurface(c,cols,rows,style){
 }
 function backgroundGrid(){
  if(!surfaceReady){
+  if(!boardSurface.width){boardSurface.width=800;boardSurface.height=1400}
   paintBoardSurface(boardSurface.getContext('2d'),8,14,activeBoard)
   surfaceReady=true
  }
@@ -631,34 +1155,31 @@ function applySkins(){
 }
 // Guardar las casillas cubiertas por el fotograma anterior, incluso si
 // otro gesto interrumpe el giro. Al cambiar el tablero se repinta entero.
+function motionCenters(to,from){
+ const center=p=>[0,1].map(i=>100*((i?p.y:p.x)+(1+Math.max(...p.cells.map(v=>v[i])))/2))
+ return [...center(to),...center(from)]
+}
 const covered=new Set()
 function restoreTile(x,y){
- drawTile(x,y)
+ drawTile(x,y);lightTile(x,y)
  if(grid[y][x]!==null)drawGem(ctx,x*100,y*100,grid[y][x],specials[y][x])
 }
 function drawBoard(from,t=1){
+ if(!ctx.canvas.width){ctx.canvas.width=800;from=null}
  if(from){
   for(const id of covered)restoreTile(id%8,Math.floor(id/8))
  }else{
   ctx.drawImage(backgroundGrid(),0,0)
+  if(questRun?.lit)for(const id of lightPlans[islandOf(questRun.m.index)].targets)lightTile(id%8,Math.floor(id/8))
   grid.forEach((row,y)=>row.forEach((k,x)=>{
    if(k!==null)drawGem(ctx,x*100,y*100,k,specials[y][x])
   }))
  }
  covered.clear()
  if(piece&&state!=='over'){
-  const ghost=landing()
-  if(ghost!==piece.y)for(const [a,b,k,power] of piece.cells){
-   const gx=(piece.x+a)*100,gy=(ghost+b)*100
-   covered.add(gy/100*8+gx/100)
-   ctx.globalAlpha=.31;drawGem(ctx,gx,gy,k,power);ctx.globalAlpha=1
-   ctx.save();ctx.strokeStyle='#100926bb';ctx.lineWidth=8
-   ctx.beginPath();ctx.roundRect(gx+5,gy+5,90,90,14);ctx.stroke();ctx.strokeStyle='#a6fff3';ctx.lineWidth=4;ctx.setLineDash([17,8]);ctx.stroke();ctx.restore()
-  }
   ctx.save()
   if(from&&t<1){
-   const center=p=>[0,1].map(i=>100*((i?p.y:p.x)+(1+Math.max(...p.cells.map(v=>v[i])))/2))
-   const [x,y]=center(piece),[ox,oy]=center(from)
+   const [x,y,ox,oy]=from.centers??(from.centers=motionCenters(piece,from))
    ctx.translate(ox+(x-ox)*t,oy+(y-oy)*t)
    if(from.cells!==piece.cells)ctx.rotate(from.direction*(t-1)*Math.PI/2)
    ctx.translate(-x,-y)
@@ -679,9 +1200,12 @@ function drawBoard(from,t=1){
  }
 }
 const homeDog=$('dogArt').content.firstElementChild.cloneNode(true)
-const gameDog=homeDog.cloneNode(true)
+const gameDog=cloneCoco(homeDog)
 gameDog.setAttribute('viewBox','60 14 395 282')
 $('mascot').append(homeDog)
+ const livePortrait=()=>homeDog.classList.toggle('hasSurface',!!homeDog.querySelector(':scope > .cocoSurface'))
+ new MutationObserver(livePortrait).observe(homeDog,{childList:true})
+ livePortrait()
 $('buddy').prepend(gameDog)
 // Aventura. Los límites indican las piezas para obtener 1, 2 y 3 estrellas.
 // Objetivos y límites anteriores, solo para recuperar partidas en curso.
@@ -728,49 +1252,49 @@ const originalGoals=[
  [7,50,37,26]
 ]
 const missions=[
- [(gemEnglish?"The first trail":'El primer rastro'),(gemEnglish?"Complete 2 rows of any color.":'Completa 2 filas de cualquier color.'),(gemEnglish?"Rows":'Filas'),'rows',2,24,15,9],
- [(gemEnglish?"The lost bag":'La bolsa perdida'),(gemEnglish?"Clear 32 gems of any color.":'Elimina 32 gemas de cualquier color.'),(gemEnglish?"Gems":'Gemas'),'gems',32,26,17,12],
- [(gemEnglish?"Color tracks":'Huellas de color'),(gemEnglish?"Make 2 lines of 3 or more gems of one color.":'Forma 2 líneas de 3 o más gemas del mismo color.'),(gemEnglish?"Color matches":'Líneas de color'),'colors',2,32,20,10],
- [(gemEnglish?"Stay, Coco!":'¡Quietecita, Coco!'),(gemEnglish?"Catch Coco twice before she steals. Press F or tap her.":'Atrapa a Coco 2 veces antes de que robe. Usa F o toca a Coco.'),(gemEnglish?"Catches":'Capturas'),'caught',2,28,20,14],
- [(gemEnglish?"The flash":'El destello'),(gemEnglish?"Activate a special gem in a full row or color match.":'Activa una gema especial al completar una fila o línea de color.'),(gemEnglish?"Powers":'Poderes'),'powers',1,23,13,7],
- [(gemEnglish?"Stone gate":'La puerta de piedra'),(gemEnglish?"Break a stone by filling its row twice.":'Rompe una piedra completando su fila dos veces.'),(gemEnglish?"Stones":'Piedras'),'stones',1,30,16,8],
- [(gemEnglish?"The big haul":'El gran botín'),(gemEnglish?"Score 600 points. Catching Coco counts too.":'Consigue 600 puntos. Las capturas de Coco también suman.'),(gemEnglish?"Score":'Puntos'),'points',600,34,23,17],
- [(gemEnglish?"Chain reaction":'La reacción en cadena'),(gemEnglish?"Earn 2 sparks. A ×2 combo earns 2 and a double row earns 1.":'Suma 2 chispas. Un combo ×2 vale 2 y eliminar dos filas a la vez vale 1.'),(gemEnglish?"Sparks":'Chispas'),'sparks',2,44,31,18],
- [(gemEnglish?"The secret vault":'La cámara secreta'),(gemEnglish?"Activate 2 special gems in one run.":'Activa 2 gemas especiales en una misma partida.'),(gemEnglish?"Powers":'Poderes'),'powers',2,30,18,11],
- [(gemEnglish?"Recover the ruby":'Recupera el rubí'),(gemEnglish?"Clear the crowned red gem under the stones. Coco cannot steal it.":'Elimina la gema roja con corona, bajo las piedras. Coco no puede robarla.'),(gemEnglish?"Ruby":'Rubí'),'ruby',1,32,18,10],
- [(gemEnglish?"Ice pass":'El paso helado'),(gemEnglish?"Complete 6 rows before the pass closes.":'Completa 6 filas antes de que se cierre el paso.'),(gemEnglish?"Rows":'Filas'),'rows',6,32,24,19],
- [(gemEnglish?"Northern lights":'Luces del norte'),(gemEnglish?"Make 4 color matches with gems from different pieces.":'Forma 4 líneas de color con gemas de piezas diferentes.'),(gemEnglish?"Lines":'Líneas'),'colors',4,38,27,17],
- [(gemEnglish?"On the trail":'Tras las huellas'),(gemEnglish?"Catch Coco 3 times before she gets away.":'Pilla a Coco 3 veces antes de que se lleve las gemas.'),(gemEnglish?"Catches":'Capturas'),'caught',3,33,26,20],
- [(gemEnglish?"Ice wall":'La muralla de hielo'),(gemEnglish?"Break the 2 bottom stones or new ones. Each needs two rows.":'Rompe las 2 piedras de la base o las que caigan después. Cada piedra necesita dos filas.'),(gemEnglish?"Stones":'Piedras'),'stones',2,26,14,7],
- [(gemEnglish?"Double tide":'Doble marea'),(gemEnglish?"Clear two rows at once. Consecutive clears do not count.":'Completa dos filas a la vez. No cuentan dos eliminaciones sucesivas.'),(gemEnglish?"Double":'Doble'),'double',1,40,28,16],
- [(gemEnglish?"Polar prism":'El prisma polar'),(gemEnglish?"Activate all three special types. They appear in turn.":'Activa los tres tipos de gema especial. Aparecen por turnos.'),(gemEnglish?"Types":'Tipos'),'types',3,36,23,15],
- [(gemEnglish?"Avalanche":'Avalancha'),(gemEnglish?"Earn 3 sparks. A ×2 combo earns 2 and a double row earns 1.":'Suma 3 chispas. Cada combo ×2 da 2 y cada eliminación doble de filas da 1.'),(gemEnglish?"Sparks":'Chispas'),'sparks',3,54,40,26],
- [(gemEnglish?"Northern vault":'La bóveda boreal'),(gemEnglish?"Score 1,050 points. Catching Coco counts too.":'Suma 1050 puntos. Pillar a Coco también cuenta.'),(gemEnglish?"Score":'Puntos'),'points',1050,40,31,25],
- [(gemEnglish?"The great fracture":'La gran fractura'),(gemEnglish?"Clear 16 gems in one move using powers or chains.":'Elimina 16 gemas en una jugada. Usa poderes o reacciones en cadena.'),(gemEnglish?"Best":'Máximo'),'burstBest',16,46,34,21],
- [(gemEnglish?"Heart of Aurora":'El corazón de Aurora'),(gemEnglish?"Recover 3 crowned gems under the stone barrier. Coco cannot steal them.":'Recupera las 3 gemas con corona bajo la barrera de piedra. Coco no puede robarlas.'),(gemEnglish?"Crowns":'Coronas'),'ruby',3,36,21,15],
- [(gemEnglish?"Burning shore":'Orilla ardiente'),(gemEnglish?"Complete 8 rows of any color.":'Completa 8 filas de cualquier color.'),(gemEnglish?"Rows":'Filas'),'rows',8,34,27,23],
- [(gemEnglish?"Colorful ashes":'Cenizas de colores'),(gemEnglish?"Match at least 3 identical gems at a time. Use 4 different colors.":'Forma líneas de 3 o más gemas iguales. Usa al menos 4 colores distintos.'),(gemEnglish?"Colors":'Colores'),'palette',4,50,38,26],
- [(gemEnglish?"Black quarry":'La cantera negra'),(gemEnglish?"Break 4 stones. Filling a row cracks its stones the first time.":'Rompe 4 piedras. Las de la base se agrietan al completar su fila por primera vez.'),(gemEnglish?"Stones":'Piedras'),'stones',4,25,13,6],
- [(gemEnglish?"Tracks in the ashes":'Huellas en la ceniza'),(gemEnglish?"Catch Coco 4 times before she escapes with a gem.":'Atrapa a Coco 4 veces antes de que escape con una gema.'),(gemEnglish?"Catches":'Capturas'),'caught',4,36,31,26],
- [(gemEnglish?"Magma fusion":'Fusión de magma'),(gemEnglish?"Activate two powers in one clear. You can use two simultaneous rows.":'Activa dos poderes a la vez en la misma eliminación. Puedes usar dos filas simultáneas.'),(gemEnglish?"Fusion":'Fusión'),'fusion',1,42,28,13],
- [(gemEnglish?"Double fault":'La falla doble'),(gemEnglish?"Clear at least two rows at once on two different moves.":'Completa al menos dos filas a la vez en dos jugadas diferentes.'),(gemEnglish?"Doubles":'Dobles'),'twins',2,55,41,29],
- [(gemEnglish?"Rivers of fire":'Ríos de fuego'),(gemEnglish?"Activate 5 special gems in lines. One appears every 4 pieces.":'Activa 5 gemas especiales formando líneas. Aparece una cada 4 piezas.'),(gemEnglish?"Powers":'Poderes'),'powers',5,38,27,21],
- [(gemEnglish?"Chain eruption":'Erupción en cadena'),(gemEnglish?"Earn 4 sparks. A ×2 combo earns 2 and a double row earns 1.":'Suma 4 chispas. Cada combo ×2 da 2 y cada eliminación doble de filas da 1.'),(gemEnglish?"Sparks":'Chispas'),'sparks',4,62,47,33],
- [(gemEnglish?"Volcano vault":'La cámara del volcán'),(gemEnglish?"Score 1,500 points. Catches, powers and combos all count.":'Reúne 1500 puntos. Las capturas, los poderes y los combos también cuentan.'),(gemEnglish?"Score":'Puntos'),'points',1500,46,39,34],
- [(gemEnglish?"Heart of Ember":'El corazón de Brasa'),(gemEnglish?"Rescue 5 crowned gems from the bottom two layers using rows or powers.":'Rescata las 5 gemas coronadas de las dos capas inferiores. Completa filas o usa poderes para llegar hasta ellas.'),(gemEnglish?"Crowns":'Coronas'),'ruby',5,39,25,18],
- [(gemEnglish?"Kapok trail":'La senda de las ceibas'),(gemEnglish?"Complete 10 rows of any color.":'Completa 10 filas de cualquier color.'),(gemEnglish?"Rows":'Filas'),'rows',10,41,34,28],
- [(gemEnglish?"Color vines":'Lianas de colores'),(gemEnglish?"Make two matches of at least 5 gems of one color. Diagonals count too.":'Forma dos líneas de al menos 5 gemas del mismo color. También cuentan las diagonales.'),(gemEnglish?"Long lines":'Líneas largas'),'longLines',2,48,34,19],
- [(gemEnglish?"Stone roots":'Raíces de piedra'),(gemEnglish?"Break 5 stones by filling their rows twice.":'Rompe 5 piedras. Completa dos veces la fila que las contiene.'),(gemEnglish?"Stones":'Piedras'),'stones',5,34,19,11],
- [(gemEnglish?"Jungle thief":'La ladrona de la jungla'),(gemEnglish?"Catch Coco 5 times. She first appears after 5 pieces.":'Atrapa a Coco 5 veces. Se asoma por primera vez tras colocar 5 piezas.'),(gemEnglish?"Catches":'Capturas'),'caught',5,42,36,32],
- [(gemEnglish?"Flower ritual":'El ritual de las flores'),(gemEnglish?"Activate each power twice. Cross, Blast and Color appear in turn.":'Activa dos veces cada poder. Cruz, explosión y color aparecen por turnos.'),(gemEnglish?"Powers":'Poderes'),'ritual',6,44,34,26],
- [(gemEnglish?"The great waterfall":'La gran cascada'),(gemEnglish?"Complete 3 rows at once. Hold a bar and rotate it to fill the gap on the right.":'Completa 3 filas a la vez. Reserva una barra y gírala para llenar el hueco derecho.'),'Triple','triple',1,46,27,17],
- [(gemEnglish?"Twin flowers":'Flores gemelas'),(gemEnglish?"Activate at least two powers in the same clear on two separate moves.":'En dos jugadas diferentes, activa al menos dos poderes en la misma eliminación.'),(gemEnglish?"Fusions":'Fusiones'),'pairPowers',2,52,37,24],
- [(gemEnglish?"Stampede":'La estampida'),(gemEnglish?"Clear 20 gems in one move using blasts and combos.":'Elimina 20 gemas en una jugada. Aprovecha las explosiones y los combos.'),(gemEnglish?"Best":'Máximo'),'burstBest',20,55,40,27],
- [(gemEnglish?"Lost temple":'El templo perdido'),(gemEnglish?"Score 1,800 points before running out of pieces.":'Consigue 1800 puntos antes de agotar las piezas.'),(gemEnglish?"Score":'Puntos'),'points',1800,51,44,40],
- [(gemEnglish?"Seven emeralds":'Las siete esmeraldas'),(gemEnglish?"Rescue the 7 crowned green gems among the roots using rows, matches or powers.":'Rescata las 7 gemas verdes coronadas entre las raíces del templo. Usa filas, líneas de color o poderes.'),(gemEnglish?"Crowns":'Coronas'),'ruby',7,44,30,21]
+ [(gemEnglish?localWord("The first trail"):'El primer rastro'),(gemEnglish?localWord("Complete 2 rows of any color."):'Completa 2 filas de cualquier color.'),(gemEnglish?localWord("Rows"):'Filas'),'rows',2,24,15,9],
+ [(gemEnglish?localWord("The lost bag"):'La bolsa perdida'),(gemEnglish?localWord("Clear 32 gems of any color."):'Elimina 32 gemas de cualquier color.'),(gemEnglish?localWord("Gems"):'Gemas'),'gems',32,26,17,12],
+ [(gemEnglish?localWord("Color tracks"):'Huellas de color'),(gemEnglish?localWord("Make 2 lines of 3 or more gems of one color."):'Forma 2 líneas de 3 o más gemas del mismo color.'),(gemEnglish?localWord("Color matches"):'Líneas de color'),'colors',2,32,20,10],
+ [(gemEnglish?localWord("Stay, Coco!"):'¡Quietecita, Coco!'),(gemEnglish?localWord("Catch Coco twice before she steals. Press F or tap her."):'Atrapa a Coco 2 veces antes de que robe. Usa F o toca a Coco.'),(gemEnglish?localWord("Catches"):'Capturas'),'caught',2,28,20,14],
+ [(gemEnglish?localWord("The flash"):'El destello'),(gemEnglish?localWord("Activate a special gem in a full row or color match."):'Activa una gema especial al completar una fila o línea de color.'),(gemEnglish?localWord("Powers"):'Poderes'),'powers',1,23,13,7],
+ [(gemEnglish?localWord("Stone gate"):'La puerta de piedra'),(gemEnglish?localWord("Break a stone by filling its row twice."):'Rompe una piedra completando su fila dos veces.'),(gemEnglish?localWord("Stones"):'Piedras'),'stones',1,30,16,8],
+ [(gemEnglish?localWord("The big haul"):'El gran botín'),(gemEnglish?localWord("Score 600 points. Catching Coco counts too."):'Consigue 600 puntos. Las capturas de Coco también suman.'),(gemEnglish?localWord("Score"):'Puntos'),'points',600,34,23,17],
+ [(gemEnglish?localWord("Chain reaction"):'La reacción en cadena'),(gemEnglish?localWord("Earn 2 sparks. A ×2 combo earns 2 and a double row earns 1."):'Suma 2 chispas. Un combo ×2 vale 2 y eliminar dos filas a la vez vale 1.'),(gemEnglish?localWord("Sparks"):'Chispas'),'sparks',2,44,31,18],
+ [(gemEnglish?localWord("The secret vault"):'La cámara secreta'),(gemEnglish?localWord("Activate 2 special gems in one run."):'Activa 2 gemas especiales en una misma partida.'),(gemEnglish?localWord("Powers"):'Poderes'),'powers',2,30,18,11],
+ [(gemEnglish?localWord("Recover the ruby"):'Recupera el rubí'),(gemEnglish?localWord("Clear the crowned red gem under the stones. Coco cannot steal it."):'Elimina la gema roja con corona, bajo las piedras. Coco no puede robarla.'),(gemEnglish?localWord("Ruby"):'Rubí'),'ruby',1,32,18,10],
+ [(gemEnglish?localWord("Ice pass"):'El paso helado'),(gemEnglish?localWord("Complete 6 rows before the pass closes."):'Completa 6 filas antes de que se cierre el paso.'),(gemEnglish?localWord("Rows"):'Filas'),'rows',6,32,24,19],
+ [(gemEnglish?localWord("Northern lights"):'Luces del norte'),(gemEnglish?localWord("Make 4 color matches with gems from different pieces."):'Forma 4 líneas de color con gemas de piezas diferentes.'),(gemEnglish?localWord("Lines"):'Líneas'),'colors',4,38,27,17],
+ [(gemEnglish?localWord("On the trail"):'Tras las huellas'),(gemEnglish?localWord("Catch Coco 3 times before she gets away."):'Pilla a Coco 3 veces antes de que se lleve las gemas.'),(gemEnglish?localWord("Catches"):'Capturas'),'caught',3,33,26,20],
+ [(gemEnglish?localWord("Ice wall"):'La muralla de hielo'),(gemEnglish?localWord("Break the 2 bottom stones or new ones. Each needs two rows."):'Rompe las 2 piedras de la base o las que caigan después. Cada piedra necesita dos filas.'),(gemEnglish?localWord("Stones"):'Piedras'),'stones',2,26,14,7],
+ [(gemEnglish?localWord("Double tide"):'Doble marea'),(gemEnglish?localWord("Clear two rows at once. Consecutive clears do not count."):'Completa dos filas a la vez. No cuentan dos eliminaciones sucesivas.'),(gemEnglish?localWord("Double"):'Doble'),'double',1,40,28,16],
+ [(gemEnglish?localWord("Polar prism"):'El prisma polar'),(gemEnglish?localWord("Activate all three special types. They appear in turn."):'Activa los tres tipos de gema especial. Aparecen por turnos.'),(gemEnglish?localWord("Types"):'Tipos'),'types',3,36,23,15],
+ [(gemEnglish?localWord("Avalanche"):'Avalancha'),(gemEnglish?localWord("Earn 3 sparks. A ×2 combo earns 2 and a double row earns 1."):'Suma 3 chispas. Cada combo ×2 da 2 y cada eliminación doble de filas da 1.'),(gemEnglish?localWord("Sparks"):'Chispas'),'sparks',3,54,40,26],
+ [(gemEnglish?localWord("Northern vault"):'La bóveda boreal'),(gemEnglish?localWord("Score 1,050 points. Catching Coco counts too."):'Suma 1050 puntos. Pillar a Coco también cuenta.'),(gemEnglish?localWord("Score"):'Puntos'),'points',1050,40,31,25],
+ [(gemEnglish?localWord("The great fracture"):'La gran fractura'),(gemEnglish?localWord("Clear 16 gems in one move using powers or chains."):'Elimina 16 gemas en una jugada. Usa poderes o reacciones en cadena.'),(gemEnglish?localWord("Best"):'Máximo'),'burstBest',16,46,34,21],
+ [(gemEnglish?localWord("Heart of Aurora"):'El corazón de Aurora'),(gemEnglish?localWord("Recover 3 crowned gems under the stone barrier. Coco cannot steal them."):'Recupera las 3 gemas con corona bajo la barrera de piedra. Coco no puede robarlas.'),(gemEnglish?localWord("Crowns"):'Coronas'),'ruby',3,36,21,15],
+ [(gemEnglish?localWord("Burning shore"):'Orilla ardiente'),(gemEnglish?localWord("Complete 8 rows of any color."):'Completa 8 filas de cualquier color.'),(gemEnglish?localWord("Rows"):'Filas'),'rows',8,34,27,23],
+ [(gemEnglish?localWord("Colorful ashes"):'Cenizas de colores'),(gemEnglish?localWord("Match at least 3 identical gems at a time. Use 4 different colors."):'Forma líneas de 3 o más gemas iguales. Usa al menos 4 colores distintos.'),(gemEnglish?localWord("Colors"):'Colores'),'palette',4,50,38,26],
+ [(gemEnglish?localWord("Black quarry"):'La cantera negra'),(gemEnglish?localWord("Break 4 stones. Filling a row cracks its stones the first time."):'Rompe 4 piedras. Las de la base se agrietan al completar su fila por primera vez.'),(gemEnglish?localWord("Stones"):'Piedras'),'stones',4,25,13,6],
+ [(gemEnglish?localWord("Tracks in the ashes"):'Huellas en la ceniza'),(gemEnglish?localWord("Catch Coco 4 times before she escapes with a gem."):'Atrapa a Coco 4 veces antes de que escape con una gema.'),(gemEnglish?localWord("Catches"):'Capturas'),'caught',4,36,31,26],
+ [(gemEnglish?localWord("Magma fusion"):'Fusión de magma'),(gemEnglish?localWord("Activate two powers in one clear. You can use two simultaneous rows."):'Activa dos poderes a la vez en la misma eliminación. Puedes usar dos filas simultáneas.'),(gemEnglish?localWord("Fusion"):'Fusión'),'fusion',1,42,28,13],
+ [(gemEnglish?localWord("Double fault"):'La falla doble'),(gemEnglish?localWord("Clear at least two rows at once on two different moves."):'Completa al menos dos filas a la vez en dos jugadas diferentes.'),(gemEnglish?localWord("Doubles"):'Dobles'),'twins',2,55,41,29],
+ [(gemEnglish?localWord("Rivers of fire"):'Ríos de fuego'),(gemEnglish?localWord("Activate 5 special gems in lines. One appears every 4 pieces."):'Activa 5 gemas especiales formando líneas. Aparece una cada 4 piezas.'),(gemEnglish?localWord("Powers"):'Poderes'),'powers',5,38,27,21],
+ [(gemEnglish?localWord("Chain eruption"):'Erupción en cadena'),(gemEnglish?localWord("Earn 4 sparks. A ×2 combo earns 2 and a double row earns 1."):'Suma 4 chispas. Cada combo ×2 da 2 y cada eliminación doble de filas da 1.'),(gemEnglish?localWord("Sparks"):'Chispas'),'sparks',4,62,47,33],
+ [(gemEnglish?localWord("Volcano vault"):'La cámara del volcán'),(gemEnglish?localWord("Score 1,500 points. Catches, powers and combos all count."):'Reúne 1500 puntos. Las capturas, los poderes y los combos también cuentan.'),(gemEnglish?localWord("Score"):'Puntos'),'points',1500,46,39,34],
+ [(gemEnglish?localWord("Heart of Ember"):'El corazón de Brasa'),(gemEnglish?localWord("Rescue 5 crowned gems from the bottom two layers using rows or powers."):'Rescata las 5 gemas coronadas de las dos capas inferiores. Completa filas o usa poderes para llegar hasta ellas.'),(gemEnglish?localWord("Crowns"):'Coronas'),'ruby',5,39,25,18],
+ [(gemEnglish?localWord("Kapok trail"):'La senda de las ceibas'),(gemEnglish?localWord("Complete 10 rows of any color."):'Completa 10 filas de cualquier color.'),(gemEnglish?localWord("Rows"):'Filas'),'rows',10,41,34,28],
+ [(gemEnglish?localWord("Color vines"):'Lianas de colores'),(gemEnglish?localWord("Make two matches of at least 5 gems of one color. Diagonals count too."):'Forma dos líneas de al menos 5 gemas del mismo color. También cuentan las diagonales.'),(gemEnglish?localWord("Long lines"):'Líneas largas'),'longLines',2,48,34,19],
+ [(gemEnglish?localWord("Stone roots"):'Raíces de piedra'),(gemEnglish?localWord("Break 5 stones by filling their rows twice."):'Rompe 5 piedras. Completa dos veces la fila que las contiene.'),(gemEnglish?localWord("Stones"):'Piedras'),'stones',5,34,19,11],
+ [(gemEnglish?localWord("Jungle thief"):'La ladrona de la jungla'),(gemEnglish?localWord("Catch Coco 5 times. She first appears after 5 pieces."):'Atrapa a Coco 5 veces. Se asoma por primera vez tras colocar 5 piezas.'),(gemEnglish?localWord("Catches"):'Capturas'),'caught',5,42,36,32],
+ [(gemEnglish?localWord("Flower ritual"):'El ritual de las flores'),(gemEnglish?localWord("Activate each power twice. Cross, Blast and Color appear in turn."):'Activa dos veces cada poder. Cruz, explosión y color aparecen por turnos.'),(gemEnglish?localWord("Powers"):'Poderes'),'ritual',6,44,34,26],
+ [(gemEnglish?localWord("The great waterfall"):'La gran cascada'),(gemEnglish?localWord("Complete 3 rows at once. Hold a bar and rotate it to fill the gap on the right."):'Completa 3 filas a la vez. Reserva una barra y gírala para llenar el hueco derecho.'),'Triple','triple',1,46,27,17],
+ [(gemEnglish?localWord("Twin flowers"):'Flores gemelas'),(gemEnglish?localWord("Activate at least two powers in the same clear on two separate moves."):'En dos jugadas diferentes, activa al menos dos poderes en la misma eliminación.'),(gemEnglish?localWord("Fusions"):'Fusiones'),'pairPowers',2,52,37,24],
+ [(gemEnglish?localWord("Stampede"):'La estampida'),(gemEnglish?localWord("Clear 20 gems in one move using blasts and combos."):'Elimina 20 gemas en una jugada. Aprovecha las explosiones y los combos.'),(gemEnglish?localWord("Best"):'Máximo'),'burstBest',20,55,40,27],
+ [(gemEnglish?localWord("Lost temple"):'El templo perdido'),(gemEnglish?localWord("Score 1,800 points before running out of pieces."):'Consigue 1800 puntos antes de agotar las piezas.'),(gemEnglish?localWord("Score"):'Puntos'),'points',1800,51,44,40],
+ [(gemEnglish?localWord("Seven emeralds"):'Las siete esmeraldas'),(gemEnglish?localWord("Rescue the 7 crowned green gems among the roots using rows, matches or powers."):'Rescata las 7 gemas verdes coronadas entre las raíces del templo. Usa filas, líneas de color o poderes.'),(gemEnglish?localWord("Crowns"):'Coronas'),'ruby',7,44,30,21]
 ].map(([name,goal,label,key,target,limit,two,three],index)=>{
  const minScore=key==='ruby'?[400,650,950,1250][Math.floor(index/10)]:index===32?600:key==='triple'?900:0
- if(minScore)goal+=(gemEnglish?" Also score ":' Alcanza también ')+minScore+(gemEnglish?" points.":' puntos.')
+ if(minScore)goal+=(gemEnglish?localWord(" Also score "):' Alcanza también ')+minScore+(gemEnglish?" points.":' puntos.')
  return {name,goal,label,key,target,limit,two,three,index,minScore}
 })
 // Adornos ligeros para el retrato y la figura completa.
@@ -804,27 +1328,27 @@ function featherFan(x,y,colors){
  return '<g transform="translate('+x+' '+y+')">'+colors.map((color,i)=>'<g transform="rotate('+(i*45-45)+')"><path fill="'+color+'" d="M0 0C-30-28-21-66 3-81Q43-32 0 0Z"/><path fill="none" stroke="#ffffffb0" stroke-width="5" d="M0-9L2-57M0-29L13-41"/></g>').join('')+jewel(0,0,colors[1])+'</g>'
 }
 const looks=[
- [0,(gemEnglish?"No accessory":'Sin accesorio'),''],
- [1,(gemEnglish?"Strawberry bow":'Lazo fresa'),ribbon(true,'#ff4979','#ae154d','#ffec7d','<path fill="#fff4dd" stroke="none" d="M-10-6Q-8-14 0-7Q8-14 10-6Q9 2 0 9Q-9 2-10-6"/>')],
- [4,(gemEnglish?"Sailor scarf":'Pañuelo marino'),bandana('#0089c4','#abfff4','<path fill="none" stroke="white" stroke-width="5" d="M257 285L257 313M243 302Q257 322 272 297M247 294L268 290"/><circle cx="257" cy="284" r="5" fill="#ffca48"/>')],
- [7,(gemEnglish?"Honey flower":'Flor de miel'),flower(false,'#ffc035','#ff7035')],
- [10,(gemEnglish?"Violet hat":'Sombrero violeta'),'<g transform="rotate(-12 249 90)"><path fill="#743fd2" d="M200 94L192 34H300L294 96Z"/><path fill="#f453aa" d="M198 70H296L294 92H201Z"/><ellipse cx="246" cy="96" rx="83" ry="11" fill="#a772ff"/></g>'+'<path stroke="#e1beff" stroke-width="8" d="M198 56L206 80M171 109L235 96"/>'+jewel(278,70,'#f64492')],
- [14,(gemEnglish?"Ruby crown":'Corona de rubí'),coronet('#ffd35d','#c56629','#ef1655')],
- [1,(gemEnglish?"North Star":'Estrella polar'),'<g transform="translate(328 103)"><path fill="#85f5ff" stroke="#3965c6" d="M-40-40L0-21L40-40L24 0L41 40L0 24L-40 40L-23 0Z"/>'+pin(0,0,'#fff7dd',2)+jewel(0,0,'#378aff')+'</g>',1],
- [4,(gemEnglish?"Snow scarf":'Bufanda de nieve'),'<path fill="#6945ba" d="M293 255L369 307L338 318L329 349L270 277Z"/><path fill="none" stroke="#bcefff" stroke-width="7" d="M300 294L325 269M318 318L342 289M334 330L344 338M345 319L357 328"/><path fill="#994eec" d="M194 260Q255 285 306 237Q334 235 321 269Q262 322 198 293Q184 285 194 260Z"/><path fill="none" stroke="#ffeaff" stroke-width="10" stroke-dasharray="2 18" d="M207 279Q256 300 309 252"/>'+pin(307,268,'#99fcff',.85),1],
- [7,(gemEnglish?"Ski goggles":'Gafas de esquí'),'<g transform="rotate(-5 244 112)"><path d="M144 99L345 99" stroke="#522495" stroke-width="24"/><path fill="#2cbffe" stroke="#f25590" stroke-width="10" d="M167 86Q239 66 318 86L312 120Q296 146 258 122L241 111L225 122Q185 145 171 121Z"/><path fill="none" stroke="white" stroke-width="8" d="M195 111L214 91M276 108L291 93"/></g>'+'<path fill="none" stroke="#bafffa" stroke-width="5" d="M179 92Q240 71 306 88M208 115L221 98M289 112L303 95"/><path stroke="#fbff9c" stroke-width="7" d="M152 95L154 106M329 84L333 95"/>',1],
- [10,(gemEnglish?"Aurora beanie":'Gorro de aurora'),'<path fill="#df458b" d="M165 108Q183 32 239 48Q306 30 326 108Z"/><circle cx="244" cy="43" r="23" fill="white"/><path fill="#983ebd" d="M182 89L209 63L229 88L257 62L283 86L298 68L314 92Z"/><rect x="160" y="91" width="172" height="33" rx="15" fill="#ffeaff"/>'+'<path fill="none" stroke="#cda0f2" stroke-width="6" stroke-dasharray="1 13" d="M174 108H316"/><path fill="none" stroke="#fff9" stroke-width="5" d="M199 77L213 63L227 77L240 60L255 76L269 60L288 74"/>'+pin(290,103,'#8deaff',.74),1],
- [15,(gemEnglish?"Crystal headband":'Diadema de cristal'),'<path fill="#76faff" stroke="#4b339c" d="M158 127L151 67L199 90L191 42L224 76L245 22L268 75L300 42L293 90L338 65L327 126Q244 92 158 127Z"/><path fill="#b347fc" stroke="white" d="M245 51L267 89L245 119L222 89Z"/><path stroke="white" d="M176 111Q245 86 315 111" fill="none"/>'+'<path fill="#ffffff85" stroke="none" d="M162 78L176 103L201 96ZM200 56L211 93L225 84ZM289 60L266 87L283 94ZM317 83L293 97L316 107Z"/>'+pin(242,81,'#efffff',.58),1],
- [1,(gemEnglish?"Lava bow":'Lazo de lava'),ribbon(false,'#ff592c','#892140','#ffe642',pin(0,0,'#ffcb36',.65)),2],
- [4,(gemEnglish?"Obsidian collar":'Collar de obsidiana'),'<path d="M201 259Q247 288 307 237L315 255Q253 307 203 280Z" fill="#41345e"/><path d="M217 282L241 265L266 280L241 315Z" fill="#ff6022" stroke="#ffca48"/><path fill="#fff2a1" stroke="none" d="M228 283L242 273L250 281L240 301Z"/>'+'<path fill="none" stroke="#ffcd64" stroke-width="7" stroke-dasharray="1 15" d="M213 274Q254 287 302 252"/><path fill="#25152f" stroke="#fc9140" d="M224 284L242 268L262 283L242 309Z"/><path stroke="#fff" d="M233 285L242 277"/>',2],
- [7,(gemEnglish?"Miner’s helmet":'Casco de minera'),'<path fill="#ff9d16" d="M158 117Q158 43 245 43Q326 43 329 117Z"/><path fill="#ffd935" d="M216 48Q236 27 268 46L273 99H211Z"/><rect x="144" y="95" width="196" height="24" rx="12" fill="#ffce39"/><circle cx="242" cy="93" r="31" fill="#4a375f"/><circle cx="242" cy="93" r="21" fill="#fff8b5" stroke="#fff"/>'+'<path stroke="#ffe47a" fill="none" stroke-width="7" d="M183 82L199 63M291 64L308 82M158 105H195M288 105H326"/><path fill="#fff" stroke="none" d="M242 55L248 85L277 92L248 100L242 130L235 100L206 92L235 85Z"/>',2],
- [10,(gemEnglish?"Phoenix crest":'Cresta de fénix'),featherFan(174,109,['#ff6231','#ffbc27','#f82536']),2],
- [16,(gemEnglish?"Magma crown":'Corona de magma'),'<path fill="#4b2748" stroke="#ff962d" stroke-width="8" d="M160 121L142 52L195 83L211 42L242 81L276 38L292 83L345 52L326 121Q245 92 160 121Z"/><path fill="#ff481f" d="M239 117Q196 87 233 42L234 66L258 21Q296 95 239 117Z"/><path fill="#ffed65" stroke="none" d="M242 110Q222 89 248 68Q267 97 242 110Z"/>'+'<path fill="none" stroke="#ffc334" stroke-width="9" d="M168 119L200 107L212 112M279 110L300 105L324 116"/>'+pin(193,96,'#ff553b',.58)+pin(295,94,'#ff553b',.58),2],
- [1,(gemEnglish?"Hibiscus":'Flor de hibisco'),flower(true,'#ff3978','#ffe559'),3],
- [4,(gemEnglish?"Jaguar scarf":'Pañuelo de jaguar'),bandana('#ffae35','#ffeb98','<path fill="none" stroke="#6b3119" stroke-width="7" d="M228 288l6 9 6-7M251 310l6 2 4-7M267 280l3 9 9-5M288 269l5 4 5-6M320 242l6 11 8-7"/>'),3],
- [7,(gemEnglish?"Explorer hat":'Sombrero de exploradora'),'<path d="M170 112Q171 42 204 44L245 54L279 42Q315 43 320 111Z" fill="#ffce78"/><path d="M173 78Q235 97 310 78L319 110H169Z" fill="#277757"/><ellipse cx="244" cy="111" rx="120" ry="15" fill="#df9452"/><path fill="#59de79" d="M288 94Q280 44 345 37Q326 89 288 94Z"/>'+'<path stroke="#94532b" fill="none" stroke-dasharray="5 9" stroke-width="4" d="M145 112Q229 132 342 113"/><path stroke="#fff1bc" d="M197 67L222 62M296 86L322 58"/>'+jewel(252,94,'#109573'),3],
- [10,(gemEnglish?"Macaw feathers":'Plumas de guacamayo'),featherFan(167,108,['#0ecde0','#f43752','#ffcd47']),3],
- [17,(gemEnglish?"Jade crown":'Corona de jade'),'<path fill="#1bb77e" d="M244 105Q151 129 136 57Q188 52 207 92L190 34Q227 38 244 78Q259 35 299 34L280 92Q303 54 350 57Q338 124 244 105Z"/><path d="M159 113Q245 86 329 113" stroke="#ffd442" stroke-width="17" fill="none"/><path d="M244 27L274 79L244 119L214 79Z" fill="#00d78c" stroke="#ffde47" stroke-width="8"/><path d="M244 44L230 79" stroke="white" stroke-width="8"/>'+'<path fill="none" stroke="#b9ff9d" stroke-width="5" d="M156 73L192 101M209 58L219 83M325 73L293 98M282 53L270 81"/>'+pin(256,67,'#fff',.56),3]
+ [0,(gemEnglish?localWord("No accessory"):'Sin accesorio'),''],
+ [1,(gemEnglish?localWord("Strawberry bow"):'Lazo fresa'),ribbon(true,'#ff4979','#ae154d','#ffec7d','<path fill="#fff4dd" stroke="none" d="M-10-6Q-8-14 0-7Q8-14 10-6Q9 2 0 9Q-9 2-10-6"/>')],
+ [4,(gemEnglish?localWord("Sailor scarf"):'Pañuelo marino'),bandana('#0089c4','#abfff4','<path fill="none" stroke="white" stroke-width="5" d="M257 285L257 313M243 302Q257 322 272 297M247 294L268 290"/><circle cx="257" cy="284" r="5" fill="#ffca48"/>')],
+ [7,(gemEnglish?localWord("Honey flower"):'Flor de miel'),flower(false,'#ffc035','#ff7035')],
+ [10,(gemEnglish?localWord("Violet hat"):'Sombrero violeta'),'<g transform="rotate(-12 249 90)"><path fill="#743fd2" d="M200 94L192 34H300L294 96Z"/><path fill="#f453aa" d="M198 70H296L294 92H201Z"/><ellipse cx="246" cy="96" rx="83" ry="11" fill="#a772ff"/></g>'+'<path stroke="#e1beff" stroke-width="8" d="M198 56L206 80M171 109L235 96"/>'+jewel(278,70,'#f64492')],
+ [14,(gemEnglish?localWord("Ruby crown"):'Corona de rubí'),coronet('#ffd35d','#c56629','#ef1655')],
+ [1,(gemEnglish?localWord("North Star"):'Estrella polar'),'<g transform="translate(328 103)"><path fill="#85f5ff" stroke="#3965c6" d="M-40-40L0-21L40-40L24 0L41 40L0 24L-40 40L-23 0Z"/>'+pin(0,0,'#fff7dd',2)+jewel(0,0,'#378aff')+'</g>',1],
+ [4,(gemEnglish?localWord("Snow scarf"):'Bufanda de nieve'),'<path fill="#6945ba" d="M293 255L369 307L338 318L329 349L270 277Z"/><path fill="none" stroke="#bcefff" stroke-width="7" d="M300 294L325 269M318 318L342 289M334 330L344 338M345 319L357 328"/><path fill="#994eec" d="M194 260Q255 285 306 237Q334 235 321 269Q262 322 198 293Q184 285 194 260Z"/><path fill="none" stroke="#ffeaff" stroke-width="10" stroke-dasharray="2 18" d="M207 279Q256 300 309 252"/>'+pin(307,268,'#99fcff',.85),1],
+ [7,(gemEnglish?localWord("Ski goggles"):'Gafas de esquí'),'<g transform="rotate(-5 244 112)"><path d="M144 99L345 99" stroke="#522495" stroke-width="24"/><path fill="#2cbffe" stroke="#f25590" stroke-width="10" d="M167 86Q239 66 318 86L312 120Q296 146 258 122L241 111L225 122Q185 145 171 121Z"/><path fill="none" stroke="white" stroke-width="8" d="M195 111L214 91M276 108L291 93"/></g>'+'<path fill="none" stroke="#bafffa" stroke-width="5" d="M179 92Q240 71 306 88M208 115L221 98M289 112L303 95"/><path stroke="#fbff9c" stroke-width="7" d="M152 95L154 106M329 84L333 95"/>',1],
+ [10,(gemEnglish?localWord("Aurora beanie"):'Gorro de aurora'),'<path fill="#df458b" d="M165 108Q183 32 239 48Q306 30 326 108Z"/><circle cx="244" cy="43" r="23" fill="white"/><path fill="#983ebd" d="M182 89L209 63L229 88L257 62L283 86L298 68L314 92Z"/><rect x="160" y="91" width="172" height="33" rx="15" fill="#ffeaff"/>'+'<path fill="none" stroke="#cda0f2" stroke-width="6" stroke-dasharray="1 13" d="M174 108H316"/><path fill="none" stroke="#fff9" stroke-width="5" d="M199 77L213 63L227 77L240 60L255 76L269 60L288 74"/>'+pin(290,103,'#8deaff',.74),1],
+ [15,(gemEnglish?localWord("Crystal headband"):'Diadema de cristal'),'<path fill="#76faff" stroke="#4b339c" d="M158 127L151 67L199 90L191 42L224 76L245 22L268 75L300 42L293 90L338 65L327 126Q244 92 158 127Z"/><path fill="#b347fc" stroke="white" d="M245 51L267 89L245 119L222 89Z"/><path stroke="white" d="M176 111Q245 86 315 111" fill="none"/>'+'<path fill="#ffffff85" stroke="none" d="M162 78L176 103L201 96ZM200 56L211 93L225 84ZM289 60L266 87L283 94ZM317 83L293 97L316 107Z"/>'+pin(242,81,'#efffff',.58),1],
+ [1,(gemEnglish?localWord("Lava bow"):'Lazo de lava'),ribbon(false,'#ff592c','#892140','#ffe642',pin(0,0,'#ffcb36',.65)),2],
+ [4,(gemEnglish?localWord("Obsidian collar"):'Collar de obsidiana'),'<path d="M201 259Q247 288 307 237L315 255Q253 307 203 280Z" fill="#41345e"/><path d="M217 282L241 265L266 280L241 315Z" fill="#ff6022" stroke="#ffca48"/><path fill="#fff2a1" stroke="none" d="M228 283L242 273L250 281L240 301Z"/>'+'<path fill="none" stroke="#ffcd64" stroke-width="7" stroke-dasharray="1 15" d="M213 274Q254 287 302 252"/><path fill="#25152f" stroke="#fc9140" d="M224 284L242 268L262 283L242 309Z"/><path stroke="#fff" d="M233 285L242 277"/>',2],
+ [7,(gemEnglish?localWord("Miner’s helmet"):'Casco de minera'),'<path fill="#ff9d16" d="M158 117Q158 43 245 43Q326 43 329 117Z"/><path fill="#ffd935" d="M216 48Q236 27 268 46L273 99H211Z"/><rect x="144" y="95" width="196" height="24" rx="12" fill="#ffce39"/><circle cx="242" cy="93" r="31" fill="#4a375f"/><circle cx="242" cy="93" r="21" fill="#fff8b5" stroke="#fff"/>'+'<path stroke="#ffe47a" fill="none" stroke-width="7" d="M183 82L199 63M291 64L308 82M158 105H195M288 105H326"/><path fill="#fff" stroke="none" d="M242 55L248 85L277 92L248 100L242 130L235 100L206 92L235 85Z"/>',2],
+ [10,(gemEnglish?localWord("Phoenix crest"):'Cresta de fénix'),featherFan(174,109,['#ff6231','#ffbc27','#f82536']),2],
+ [16,(gemEnglish?localWord("Magma crown"):'Corona de magma'),'<path fill="#4b2748" stroke="#ff962d" stroke-width="8" d="M160 121L142 52L195 83L211 42L242 81L276 38L292 83L345 52L326 121Q245 92 160 121Z"/><path fill="#ff481f" d="M239 117Q196 87 233 42L234 66L258 21Q296 95 239 117Z"/><path fill="#ffed65" stroke="none" d="M242 110Q222 89 248 68Q267 97 242 110Z"/>'+'<path fill="none" stroke="#ffc334" stroke-width="9" d="M168 119L200 107L212 112M279 110L300 105L324 116"/>'+pin(193,96,'#ff553b',.58)+pin(295,94,'#ff553b',.58),2],
+ [1,(gemEnglish?localWord("Hibiscus"):'Flor de hibisco'),flower(true,'#ff3978','#ffe559'),3],
+ [4,(gemEnglish?localWord("Jaguar scarf"):'Pañuelo de jaguar'),bandana('#ffae35','#ffeb98','<path fill="none" stroke="#6b3119" stroke-width="7" d="M228 288l6 9 6-7M251 310l6 2 4-7M267 280l3 9 9-5M288 269l5 4 5-6M320 242l6 11 8-7"/>'),3],
+ [7,(gemEnglish?localWord("Explorer hat"):'Sombrero de exploradora'),'<path d="M170 112Q171 42 204 44L245 54L279 42Q315 43 320 111Z" fill="#ffce78"/><path d="M173 78Q235 97 310 78L319 110H169Z" fill="#277757"/><ellipse cx="244" cy="111" rx="120" ry="15" fill="#df9452"/><path fill="#59de79" d="M288 94Q280 44 345 37Q326 89 288 94Z"/>'+'<path stroke="#94532b" fill="none" stroke-dasharray="5 9" stroke-width="4" d="M145 112Q229 132 342 113"/><path stroke="#fff1bc" d="M197 67L222 62M296 86L322 58"/>'+jewel(252,94,'#109573'),3],
+ [10,(gemEnglish?localWord("Macaw feathers"):'Plumas de guacamayo'),featherFan(167,108,['#0ecde0','#f43752','#ffcd47']),3],
+ [17,(gemEnglish?localWord("Jade crown"):'Corona de jade'),'<path fill="#1bb77e" d="M244 105Q151 129 136 57Q188 52 207 92L190 34Q227 38 244 78Q259 35 299 34L280 92Q303 54 350 57Q338 124 244 105Z"/><path d="M159 113Q245 86 329 113" stroke="#ffd442" stroke-width="17" fill="none"/><path d="M244 27L274 79L244 119L214 79Z" fill="#00d78c" stroke="#ffde47" stroke-width="8"/><path d="M244 44L230 79" stroke="white" stroke-width="8"/>'+'<path fill="none" stroke="#b9ff9d" stroke-width="5" d="M156 73L192 101M209 58L219 83M325 73L293 98M282 53L270 81"/>'+pin(256,67,'#fff',.56),3]
 ]
 // Fechas civiles locales. UTC solo numera los días para que los cambios de hora
 // de verano no rompan una racha.
@@ -832,19 +1356,19 @@ const dayNumber=(d=new Date())=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(
 const dailyPrefix='gemita.daily.v1.',weekBonus=[1,1,3,1,2,2,5]
 const dailyLooks=looks.length
 looks.push(
- [5,(gemEnglish?"Moon bow":'Lazo de luna'),ribbon(true,'#a587ff','#552794','#4a228b','<path fill="#fff397" stroke="none" d="M2-12A12 12 0 1 0 11 4Q-4 9 2-12Z"/>'),-1,'paws'],
- [3,(gemEnglish?"Lucky sun":'Sol de la suerte'),'<g transform="translate(164 103)"><path fill="#ffb02c" d="M0-53L13-30L39-39L31-12L56 0L31 12L39 39L12 30L0 53L-13 30L-39 39L-31 12L-56 0L-31-12L-39-39L-13-30Z"/><circle r="26" fill="#fff387" stroke="#fc7945" stroke-width="6"/><path d="M-12 3Q0 21 12 3" stroke="#783147" fill="none" stroke-width="4"/></g>'+'<circle cx="155" cy="97" r="4" fill="#6a2547"/><circle cx="175" cy="97" r="4" fill="#6a2547"/>'+pin(121,66,'#fff',.58)+pin(208,74,'#ffad19',.54),-1,'best'],
- [35,(gemEnglish?"Sky bandana":'Bandana celeste'),bandana('#2978f9','#fff',pin(255,296,'#ffd34d',.73)),-1,'paws'],
- [7,(gemEnglish?"Streak tiara":'Tiara de la racha'),coronet('#ffb949','#e13874','#f846b2')+pin(162,73,'#fff',.55)+pin(321,71,'#fff',.55),-1,'best'],
- [100,(gemEnglish?"Star glasses":'Gafas estelares'),'<g fill="#431b81" fill-opacity=".72" stroke="#5af6ff" stroke-width="7"><path d="M144 153H222V185Q186 229 151 190Z M237 153H322L314 190Q277 227 241 185Z M222 163H237"/><path stroke="white" d="M167 164L157 176M265 164L253 179"/></g>'+pin(166,165,'#fff095',.57)+pin(301,160,'#fff095',.57)+'<path stroke="#bba5ff" stroke-width="6" d="M188 184L203 168M263 189L282 168"/>',-1,'paws']
+ [5,(gemEnglish?localWord("Moon bow"):'Lazo de luna'),ribbon(true,'#a587ff','#552794','#4a228b','<path fill="#fff397" stroke="none" d="M2-12A12 12 0 1 0 11 4Q-4 9 2-12Z"/>'),-1,'paws'],
+ [3,(gemEnglish?localWord("Lucky sun"):'Sol de la suerte'),'<g transform="translate(164 103)"><path fill="#ffb02c" d="M0-53L13-30L39-39L31-12L56 0L31 12L39 39L12 30L0 53L-13 30L-39 39L-31 12L-56 0L-31-12L-39-39L-13-30Z"/><circle r="26" fill="#fff387" stroke="#fc7945" stroke-width="6"/><path d="M-12 3Q0 21 12 3" stroke="#783147" fill="none" stroke-width="4"/></g>'+'<circle cx="155" cy="97" r="4" fill="#6a2547"/><circle cx="175" cy="97" r="4" fill="#6a2547"/>'+pin(121,66,'#fff',.58)+pin(208,74,'#ffad19',.54),-1,'best'],
+ [35,(gemEnglish?localWord("Sky bandana"):'Bandana celeste'),bandana('#2978f9','#fff',pin(255,296,'#ffd34d',.73)),-1,'paws'],
+ [7,(gemEnglish?localWord("Streak tiara"):'Tiara de la racha'),coronet('#ffb949','#e13874','#f846b2')+pin(162,73,'#fff',.55)+pin(321,71,'#fff',.55),-1,'best'],
+ [100,(gemEnglish?localWord("Star glasses"):'Gafas estelares'),'<g fill="#431b81" fill-opacity=".72" stroke="#5af6ff" stroke-width="7"><path d="M144 153H222V185Q186 229 151 190Z M237 153H322L314 190Q277 227 241 185Z M222 163H237"/><path stroke="white" d="M167 164L157 176M265 164L253 179"/></g>'+pin(166,165,'#fff095',.57)+pin(301,160,'#fff095',.57)+'<path stroke="#bba5ff" stroke-width="6" d="M188 184L203 168M263 189L282 168"/>',-1,'paws']
 )
 // Los identificadores y precios pagados son estables aunque cambie el catálogo.
 const shopKey='gemita.shop.v1'
 const shopLooks=looks.length
 const superRules={
- super_burst:[(gemEnglish?"Magma sun":'Sol de magma'),'#ff9943'],
- super_cross:[(gemEnglish?"Tempest":'Tempestad'),'#65ecff'],
- super_color:[(gemEnglish?"Rainbow vortex":'Vórtice iris'),'#ff80e9'],
+ super_burst:[(gemEnglish?localWord("Magma sun"):'Sol de magma'),'#ff9943'],
+ super_cross:[(gemEnglish?localWord("Tempest"):'Tempestad'),'#65ecff'],
+ super_color:[(gemEnglish?localWord("Rainbow vortex"):'Vórtice iris'),'#ff80e9'],
  super_mix:['Eclipse','#ffdc67']
 }
 function superKey(types){
@@ -852,12 +1376,12 @@ function superKey(types){
  return 'super_'+(majority||'mix')
 }
 const fusionRules={
- burst_burst:[(gemEnglish?"Double blast":'Doble estallido'),'#ffaf56',(gemEnglish?"Two 5 × 5 blasts, one at each gem.":'Dos explosiones de 5 × 5, una en cada gema.')],
- burst_cross:[(gemEnglish?"Giant cross":'Cruz gigante'),'#ffda64',(gemEnglish?"The Cross clears three rows and columns. The Blast also explodes.":'La Cruz barre tres filas y tres columnas. La Explosiva también estalla.')],
- cross_cross:[(gemEnglish?"Twin star":'Estrella doble'),'#75edff',(gemEnglish?"Each Cross also fires along both diagonals.":'Cada Cruz dispara también en las dos diagonales.')],
- burst_color:['Supernova','#ff95dc',(gemEnglish?"Each gem matching the Color special triggers a 3 × 3 blast.":'Cada gema del color de la especial Color provoca una explosión de 3 × 3.')],
- color_cross:[(gemEnglish?"Lightning storm":'Tormenta de rayos'),'#92dbff',(gemEnglish?"Each gem matching the Color special fires a cross.":'Cada gema del color de la especial Color dispara una cruz.')],
- color_color:[(gemEnglish?"Full rainbow":'Arcoíris total'),'#fff69c',(gemEnglish?"Clears every gem on the board.":'Elimina todas las gemas del tablero, de cualquier color.')]
+ burst_burst:[(gemEnglish?localWord("Double blast"):'Doble estallido'),'#ffaf56',(gemEnglish?localWord("Two 5 × 5 blasts, one at each gem."):'Dos explosiones de 5 × 5, una en cada gema.')],
+ burst_cross:[(gemEnglish?localWord("Giant cross"):'Cruz gigante'),'#ffda64',(gemEnglish?localWord("The Cross clears three rows and columns. The Blast also explodes."):'La Cruz barre tres filas y tres columnas. La Explosiva también estalla.')],
+ cross_cross:[(gemEnglish?localWord("Twin star"):'Estrella doble'),'#75edff',(gemEnglish?localWord("Each Cross also fires along both diagonals."):'Cada Cruz dispara también en las dos diagonales.')],
+ burst_color:['Supernova','#ff95dc',(gemEnglish?localWord("Each gem matching the Color special triggers a 3 × 3 blast."):'Cada gema del color de la especial Color provoca una explosión de 3 × 3.')],
+ color_cross:[(gemEnglish?localWord("Lightning storm"):'Tormenta de rayos'),'#92dbff',(gemEnglish?localWord("Each gem matching the Color special fires a cross."):'Cada gema del color de la especial Color dispara una cruz.')],
+ color_color:[(gemEnglish?localWord("Full rainbow"):'Arcoíris total'),'#fff69c',(gemEnglish?localWord("Clears every gem on the board."):'Elimina todas las gemas del tablero, de cualquier color.')]
 }
 const albumPrefix='gemita.fusion.v1.'
 const collectionKeys=Object.keys({...fusionRules,...superRules})
@@ -865,25 +1389,25 @@ function canUseItem(item){
  if(item.vaultOnly)return vaultComplete()
  return !item.legendary||collectionKeys.every(key=>localStorage.getItem(albumPrefix+key)==='1')
 }
-const sunGems={id:'sunPrism',name:(gemEnglish?"Solar Prisms":'Prismas solares'),price:0,legendary:true}
+const sunGems={id:'sunPrism',name:(gemEnglish?localWord("Solar Prisms"):'Prismas solares'),price:0,legendary:true}
 const catalog={
  coco:[
-  {id:'bare',name:(gemEnglish?"No accessory":'Sin accesorio'),price:0,look:0},
-  {id:'mint',name:(gemEnglish?"Mint bow":'Lazo de menta'),price:4,art:ribbon(false,'#39f5c5','#009f9b','#ffc83a',pin(0,0,'#fff5b4',.55))},
-  {id:'pirate',name:(gemEnglish?"Captain Coco":'Capitana Coco'),price:12,art:'<g transform="rotate(-9 248 90)" stroke="#160e37" stroke-width="6"><path fill="#31204d" d="M155 103L117 45L180 66Q243-55 311 66L369 43L337 103Q248 80 155 103Z"/><path fill="none" stroke="#ffd04f" stroke-width="12" d="M146 91Q247 68 343 91"/><path fill="#ff4987" stroke="#fff9cd" d="M216 48L231 30H260L277 48L246 74Z"/></g>'+'<path fill="#ff4181" d="M296 66Q316 11 362 42L339 51L347 60Z"/><path fill="none" stroke="#fff8b6" stroke-width="5" d="M300 65L338 40M153 80Q188 68 215 68"/>'+pin(244,49,'#fff',.48)},
-  {id:'halo',name:(gemEnglish?"Saturn halo":'Halo de Saturno'),price:24,art:'<g transform="rotate(10 248 58)"><ellipse cx="248" cy="58" rx="115" ry="23" stroke="#8c52fe" stroke-width="16" fill="none"/><ellipse cx="248" cy="54" rx="115" ry="23" stroke="#a3ffff" stroke-width="7" fill="none"/><circle cx="168" cy="68" r="20" fill="#ff70b8" stroke="#fff" stroke-width="5"/><path fill="#ffec89" d="M317 41L324 65L348 72L324 80L317 105L310 80L284 72L310 65Z"/></g>'+'<ellipse cx="168" cy="68" rx="35" ry="7" fill="none" stroke="#ffe892" stroke-width="7" transform="rotate(-27 168 68)"/>'+pin(230,81,'#fff',.68)+pin(291,43,'#ffb5fa',.48)}
+  {id:'bare',name:(gemEnglish?localWord("No accessory"):'Sin accesorio'),price:0,look:0},
+  {id:'mint',name:(gemEnglish?localWord("Mint bow"):'Lazo de menta'),price:4,art:ribbon(false,'#39f5c5','#009f9b','#ffc83a',pin(0,0,'#fff5b4',.55))},
+  {id:'pirate',name:(gemEnglish?localWord("Captain Coco"):'Capitana Coco'),price:12,art:'<g transform="rotate(-9 248 90)" stroke="#160e37" stroke-width="6"><path fill="#31204d" d="M155 103L117 45L180 66Q243-55 311 66L369 43L337 103Q248 80 155 103Z"/><path fill="none" stroke="#ffd04f" stroke-width="12" d="M146 91Q247 68 343 91"/><path fill="#ff4987" stroke="#fff9cd" d="M216 48L231 30H260L277 48L246 74Z"/></g>'+'<path fill="#ff4181" d="M296 66Q316 11 362 42L339 51L347 60Z"/><path fill="none" stroke="#fff8b6" stroke-width="5" d="M300 65L338 40M153 80Q188 68 215 68"/>'+pin(244,49,'#fff',.48)},
+  {id:'halo',name:(gemEnglish?localWord("Saturn halo"):'Halo de Saturno'),price:24,art:'<g transform="rotate(10 248 58)"><ellipse cx="248" cy="58" rx="115" ry="23" stroke="#8c52fe" stroke-width="16" fill="none"/><ellipse cx="248" cy="54" rx="115" ry="23" stroke="#a3ffff" stroke-width="7" fill="none"/><circle cx="168" cy="68" r="20" fill="#ff70b8" stroke="#fff" stroke-width="5"/><path fill="#ffec89" d="M317 41L324 65L348 72L324 80L317 105L310 80L284 72L310 65Z"/></g>'+'<ellipse cx="168" cy="68" rx="35" ry="7" fill="none" stroke="#ffe892" stroke-width="7" transform="rotate(-27 168 68)"/>'+pin(230,81,'#fff',.68)+pin(291,43,'#ffb5fa',.48)}
  ],
  gem:[
-  {id:'classic',name:(gemEnglish?"Classic":'Clásicas'),price:0},
-  {id:'heart',name:(gemEnglish?"Hearts":'Corazones'),price:6},
-  {id:'star',name:(gemEnglish?"Stars":'Estrellas'),price:14},
-  {id:'pearl',name:(gemEnglish?"Light pearls":'Perlas de luz'),price:22},sunGems
+  {id:'classic',name:(gemEnglish?localWord("Classic"):'Clásicas'),price:0},
+  {id:'heart',name:(gemEnglish?localWord("Hearts"):'Corazones'),price:6},
+  {id:'star',name:(gemEnglish?localWord("Stars"):'Estrellas'),price:14},
+  {id:'pearl',name:(gemEnglish?localWord("Light pearls"):'Perlas de luz'),price:22},sunGems
  ],
  board:[
-  {id:'level',name:(gemEnglish?"Match level":'Según el nivel'),price:0},
-  {id:'ocean',name:(gemEnglish?"Reef":'Arrecife'),price:8,tiles:['#041b38','#07546b','#085670']},
-  {id:'sky',name:(gemEnglish?"Milky Way":'Vía Láctea'),price:16,tiles:['#0d1033','#242e75','#442778']},
-  {id:'petal',name:(gemEnglish?"Cherry blossom":'Flor de cerezo'),price:26,tiles:['#33102a','#782e57','#64204e']}
+  {id:'level',name:(gemEnglish?localWord("Match level"):'Según el nivel'),price:0},
+  {id:'ocean',name:(gemEnglish?localWord("Reef"):'Arrecife'),price:8,tiles:['#041b38','#07546b','#085670']},
+  {id:'sky',name:(gemEnglish?localWord("Milky Way"):'Vía Láctea'),price:16,tiles:['#0d1033','#242e75','#442778']},
+  {id:'petal',name:(gemEnglish?localWord("Cherry blossom"):'Flor de cerezo'),price:26,tiles:['#33102a','#782e57','#64204e']}
  ]
 }
 for(const item of catalog.coco.slice(1)){
@@ -892,10 +1416,10 @@ for(const item of catalog.coco.slice(1)){
 }
 // Mantener los índices de los accesorios antiguos para los conjuntos guardados.
 const chestRewards=[
- {paws:10,name:(gemEnglish?"Ruby bow":'Lazo de rubí'),art:ribbon(true,'#ed1454','#990640','#ffd356',pin(0,0,'#ff3159',.63))},
- {paws:15,name:(gemEnglish?"Aurora tiara":'Tiara boreal'),art:coronet('#9fffff','#596de6','#3183ff')},
- {paws:20,name:(gemEnglish?"Ember plume":'Penacho de brasas'),art:featherFan(163,102,['#ff2856','#ff7914','#ffd443'])},
- {paws:25,name:(gemEnglish?"Jade flower":'Flor de jade'),art:flower(true,'#16d699','#ffd34a')}
+ {paws:10,name:(gemEnglish?localWord("Ruby bow"):'Lazo de rubí'),art:ribbon(true,'#ed1454','#990640','#ffd356',pin(0,0,'#ff3159',.63))},
+ {paws:15,name:(gemEnglish?localWord("Aurora tiara"):'Tiara boreal'),art:coronet('#9fffff','#596de6','#3183ff')},
+ {paws:20,name:(gemEnglish?localWord("Ember plume"):'Penacho de brasas'),art:featherFan(163,102,['#ff2856','#ff7914','#ffd443'])},
+ {paws:25,name:(gemEnglish?localWord("Jade flower"):'Flor de jade'),art:flower(true,'#16d699','#ffd34a')}
 ]
 for(const [i,reward] of chestRewards.entries()){
  reward.look=looks.length
@@ -903,10 +1427,10 @@ for(const [i,reward] of chestRewards.entries()){
 }
 // Las prendas y objetos se dibujan sobre el cuerpo, detrás de la cabeza.
 catalog.dress=[
- {id:'plain',name:(gemEnglish?"No clothing":'Sin ropa')},
- {id:'roseDress',name:(gemEnglish?"Party dress":'Vestido de fiesta'),art:partyDress()},
- {id:'cape',name:(gemEnglish?"Hero cape":'Capa de heroína'),art:heroCape()},
- {id:'sailor',name:(gemEnglish?"Sailor suit":'Traje marinero'),art:sailorOutfit()}
+ {id:'plain',name:(gemEnglish?localWord("No clothing"):'Sin ropa')},
+ {id:'roseDress',name:(gemEnglish?localWord("Party dress"):'Vestido de fiesta'),art:partyDress()},
+ {id:'cape',name:(gemEnglish?localWord("Hero cape"):'Capa de heroína'),art:heroCape()},
+ {id:'sailor',name:(gemEnglish?localWord("Sailor suit"):'Traje marinero'),art:sailorOutfit()}
 ]
 // Los objetos se superponen a la ropa y quedan por detrás del hocico.
 function propGlint(x,y,size=1){
@@ -986,12 +1510,12 @@ function rocketPack(){
  propGlint(383,254,.78)+'</g>'
 }
 catalog.prop=[
- {id:'empty',name:(gemEnglish?"No prop":'Sin objeto')},
- {id:'satchel',name:(gemEnglish?"Jewel bag":'Bolso de joyas'),art:jewelSatchel()},
- {id:'wings',name:(gemEnglish?"Fairy wings":'Alas de hada'),art:fairyWings()},
- {id:'key',name:(gemEnglish?"Treasure key":'Llave del tesoro'),art:treasureKeyArt()}
+ {id:'empty',name:(gemEnglish?localWord("No prop"):'Sin objeto')},
+ {id:'satchel',name:(gemEnglish?localWord("Jewel bag"):'Bolso de joyas'),art:jewelSatchel()},
+ {id:'wings',name:(gemEnglish?localWord("Fairy wings"):'Alas de hada'),art:fairyWings()},
+ {id:'key',name:(gemEnglish?localWord("Treasure key"):'Llave del tesoro'),art:treasureKeyArt()}
 ]
-catalog.scene=[{id:'auto',name:(gemEnglish?"Match level":'Según el nivel')},...['sky','reef','dusk','night','ice','grove','flight','desert','neon','orbit'].map(id=>({id}))]
+catalog.scene=[{id:'auto',name:(gemEnglish?localWord("Match level"):'Según el nivel')},...['sky','reef','dusk','night','ice','grove','flight','desert','neon','orbit'].map(id=>({id}))]
 for(const type of ['dress','prop','scene'])for(const item of catalog[type])item.price=0
 // Las dos colecciones de ropa comparten el mismo espacio del probador.
 // El escote sigue el cuello de Coco y la sisa deja libre la pata delantera.
@@ -1123,12 +1647,12 @@ function jewel(cx,cy,color){
  return '<g transform="translate('+cx+' '+cy+')"><path fill="'+color+'" stroke="#fff1ba" d="M-23 -7L-12 -20H12L23 -7L0 22Z"/><path stroke="white" fill="none" stroke-width="3" d="M-12-10H7L-1 7"/></g>'
 }
 const dresses=[
- {id:'lemonSilk',name:(gemEnglish?"Lemon sun":'Sol de limón'),price:5,art:lemonDress()},
- {id:'berryBall',name:(gemEnglish?"Strawberries & cream":'Fresa y nata'),price:11,art:strawberryDress()},
- {id:'lagoonGown',name:(gemEnglish?"Turquoise mermaid":'Sirena turquesa'),price:18,art:lagoonDress()},
- {id:'royalGown',name:(gemEnglish?"Midnight queen":'Reina de medianoche'),price:28,art:royalDress()}
+ {id:'lemonSilk',name:(gemEnglish?localWord("Lemon sun"):'Sol de limón'),price:5,art:lemonDress()},
+ {id:'berryBall',name:(gemEnglish?localWord("Strawberries & cream"):'Fresa y nata'),price:11,art:strawberryDress()},
+ {id:'lagoonGown',name:(gemEnglish?localWord("Turquoise mermaid"):'Sirena turquesa'),price:18,art:lagoonDress()},
+ {id:'royalGown',name:(gemEnglish?localWord("Midnight queen"):'Reina de medianoche'),price:28,art:royalDress()}
 ]
-const eclipseSuit={id:'eclipseGuard',name:(gemEnglish?"Eclipse Guardian":'Guardiana del Eclipse'),price:0,legendary:true,
+const eclipseSuit={id:'eclipseGuard',name:(gemEnglish?localWord("Eclipse Guardian"):'Guardiana del Eclipse'),price:0,legendary:true,
  art:cuffs('#241653','#ffcd57')+bodice('#281954','#ffda7d','strap')+
  '<path fill="#41238a" stroke="#ffda76" stroke-width="6" d="M296 249Q369 228 412 249Q469 281 494 253L474 299L506 336Q434 319 375 392L342 354Z"/>'+
  '<path fill="#874add" d="M309 254Q385 238 416 265L470 272Q414 276 383 342L369 370Z"/>'+
@@ -1137,32 +1661,43 @@ const eclipseSuit={id:'eclipseGuard',name:(gemEnglish?"Eclipse Guardian":'Guardi
  '<circle cx="390" cy="298" r="36" fill="#ffdd70"/><circle cx="401" cy="289" r="29" fill="#30185f"/>'+
  '<path fill="#fff6c1" d="M412 258L418 280L437 287L418 292L412 312L406 292L387 287L406 280ZM362 306L366 317L376 321L366 325L362 336L358 325L347 321L358 317Z"/>'+
  jewel(254,307,'#46f8ee')+backBow(330,260,'#44e8e2','#007898','#ffdf61',.68)}
-const islandSuit={id:'islandQueen',name:(gemEnglish?"Queen of the Islands":'Soberana de las Islas'),price:0,vaultOnly:true,
+const islandSuit={id:'islandQueen',name:(gemEnglish?localWord("Queen of the Islands"):'Soberana de las Islas'),price:0,vaultOnly:true,
  art:cuffs('#004c60','#ffda63')+bodice('#004c60','#ffda63','strap')+
  '<path fill="#017c91" stroke="#ffda63" stroke-width="8" d="M296 249Q369 228 412 249Q469 281 494 253L474 299L506 336Q434 319 375 392L342 354Z"/>'+
  '<path fill="#10c6b0" d="M309 254Q385 238 416 265L470 272Q414 276 383 342L369 370Z"/>'+
  '<path fill="none" stroke="#fff4cc" stroke-width="8" stroke-dasharray="2 10" d="M207 293Q270 326 327 263"/>'+
  jewel(254,307,'#ff2663')+pin(397,295,'#ffe898',.91)}
 const suits=[islandSuit,eclipseSuit,
- {id:'trackSuit',name:(gemEnglish?"Racing gear":'Equipo veloz'),price:7,art:raceOutfit()},
- {id:'explorerSuit',name:(gemEnglish?"Explorer":'Exploradora'),price:13,art:trailOutfit()},
- {id:'ninjaSuit',name:(gemEnglish?"Jade ninja":'Ninja de jade'),price:20,art:jadeOutfit()},
- {id:'cosmicSuit',name:(gemEnglish?"Lunar pilot":'Piloto lunar'),price:30,art:moonOutfit()}
+ {id:'trackSuit',name:(gemEnglish?localWord("Racing gear"):'Equipo veloz'),price:7,art:raceOutfit()},
+ {id:'explorerSuit',name:(gemEnglish?localWord("Explorer"):'Exploradora'),price:13,art:trailOutfit()},
+ {id:'ninjaSuit',name:(gemEnglish?localWord("Jade ninja"):'Ninja de jade'),price:20,art:jadeOutfit()},
+ {id:'cosmicSuit',name:(gemEnglish?localWord("Lunar pilot"):'Piloto lunar'),price:30,art:moonOutfit()}
 ]
 catalog.dress.push(...dresses,...suits)
 catalog.prop.push(
- {id:'potion',name:(gemEnglish?"Lucky potion":'Poción de suerte'),price:6,art:luckBottle()},
- {id:'camera',name:(gemEnglish?"Retro camera":'Cámara retro'),price:12,art:retroCamera()},
- {id:'treasureBox',name:(gemEnglish?"Pirate chest":'Cofre pirata'),price:19,art:pirateChest()},
- {id:'jetpack',name:(gemEnglish?"Rocket pack":'Mochila cohete'),price:25,art:rocketPack()}
+ {id:'potion',name:(gemEnglish?localWord("Lucky potion"):'Poción de suerte'),price:6,art:luckBottle()},
+ {id:'camera',name:(gemEnglish?localWord("Retro camera"):'Cámara retro'),price:12,art:retroCamera()},
+ {id:'treasureBox',name:(gemEnglish?localWord("Pirate chest"):'Cofre pirata'),price:19,art:pirateChest()},
+ {id:'jetpack',name:(gemEnglish?localWord("Rocket pack"):'Mochila cohete'),price:25,art:rocketPack()}
 )
 // Escenarios exclusivos. Una sola ilustración alimenta la tienda, el probador y la partida.
 const specialScenes=[
- {id:'lotusLake',name:(gemEnglish?"Lotus lake":'Lago de lotos'),price:9,sky:'linear-gradient(#54369c,#ff99aa 60%,#ffdd88)'},
- {id:'sugarKeep',name:(gemEnglish?"Sugar castle":'Castillo de azúcar'),price:16,sky:'linear-gradient(#3da4f5,#8ce5ff 45%,#ffcbe9)'},
- {id:'crystalHollow',name:(gemEnglish?"Crystal cave":'Gruta de cristal'),price:24,sky:'radial-gradient(ellipse at 50% 45%,#2795be,#282066 62%,#120c31)'},
- {id:'ringWorld',name:(gemEnglish?"Golden orbit":'Órbita dorada'),price:32,sky:'linear-gradient(145deg,#160e45,#653599 56%,#e65990)'}
+ {id:'lotusLake',name:(gemEnglish?localWord("Lotus lake"):'Lago de lotos'),price:9,sky:'linear-gradient(#54369c,#ff99aa 60%,#ffdd88)'},
+ {id:'sugarKeep',name:(gemEnglish?localWord("Sugar castle"):'Castillo de azúcar'),price:16,sky:'linear-gradient(#3da4f5,#8ce5ff 45%,#ffcbe9)'},
+ {id:'crystalHollow',name:(gemEnglish?localWord("Crystal cave"):'Gruta de cristal'),price:24,sky:'radial-gradient(ellipse at 50% 45%,#2795be,#282066 62%,#120c31)'},
+ {id:'ringWorld',name:(gemEnglish?localWord("Golden orbit"):'Órbita dorada'),price:32,sky:'linear-gradient(145deg,#160e45,#653599 56%,#e65990)'}
 ]
+const sceneryMarkup=new Map(),retireScene=new WeakMap()
+function fillScene(svg){
+ const markup=sceneryMarkup.get(svg.id)
+ if(markup&&!svg.firstChild)svg.innerHTML=markup
+ return svg
+}
+function copyScene(svg){
+ const copy=svg.cloneNode(false)
+ copy.innerHTML=sceneryMarkup.get(svg.id)
+ return copy
+}
 function buildScenery(){
  const repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
  const group=(cls,art)=>`<g class="${cls}">${art}</g>`
@@ -1184,10 +1719,14 @@ function buildScenery(){
  const icing=grad('icing',['#fffef7','#ffe2ed','#ffb8da'])
  const sun=(x,y,r,c='#fff7bd')=>dot(x,y,r*3.4,glow)+dot(x,y,r,c)
  const spark=path('#fffce7','M0-12Q1-1 9 0Q1 1 0 12Q-1 1-9 0Q-1-1 0-12')
- const stars=(n,h=500)=>group('skyGlint',repeat(n,i=>at(9+(i*433)%1191,9+(i*i*31+43*i)%h,.25+(i%6)*.12,i%3?dot(0,0,2.4,'#ffffffcd'):spark)))
+ const stars=(n,h=500)=>group('skyGlint',repeat(n,i=>{
+  const x=9+(i*433)%1191
+  const body=at(x,9+(i*i*31+43*i)%h,.25+(i%6)*.12,i%3?dot(0,0,2.4,'#ffffffcd'):spark)
+  return x<360||x>840?group('outerSky',body):body
+ }))
  const side=(sign,art)=>group(sign?'skyRight':'skyLeft',art)
  const cloud=path('#fff','M-132 0Q-141-23-98-28Q-86-66-45-52C-19-121 70-94 72-40Q115-50 128-13Q168-14 177 0Z')
- const clouds=(opacity=.6)=>`<g opacity="${opacity}">`+group('skyBreeze',at(75,197,.91,cloud)+at(451,95,.48,cloud)+at(941,296,1.22,cloud)+at(1150,117,.66,cloud))+group('skySlow',at(354,333,.8,cloud)+at(704,159,.6,cloud)+at(1150,342,.48,cloud))+'</g>'
+ const clouds=(opacity=.6)=>`<g opacity="${opacity}">`+group('skyBreeze',group('outerSky',at(75,197,.91,cloud))+at(451,95,.48,cloud)+at(941,296,1.22,cloud)+group('outerSky',at(1150,117,.66,cloud)))+group('skySlow',at(354,333,.8,cloud)+at(704,159,.6,cloud)+group('outerSky',at(1150,342,.48,cloud)))+'</g>'
  const hills=(far,near)=>path(far,'M0 413Q122 251 339 437T716 444Q995 237 1200 405V700H0Z')+path(near,'M0 482Q211 372 489 512Q799 602 971 455Q1111 384 1200 443V700H0Z')
  const dune=(c,y)=>path(c,`M0 ${y}Q194 ${y-101} 460 ${y+14}T907 ${y-8}Q1064 ${y-90} 1200 ${y-50}V730H0Z`)
  const pine=c=>path(c,'M-7 51V-32H-60L-30-76H-49L-16-127H-32L0-193L32-127H16L49-76H30L60-32H7V51Z')
@@ -1326,7 +1865,7 @@ function buildScenery(){
   svg.setAttribute('preserveAspectRatio','xMidYMid slice')
   const special=specialScenes.find(scene=>scene.id===id)
   if(special)svg.style.backgroundImage=special.sky
-  svg.innerHTML=content+group('portraitDetail',portrait[id])
+  sceneryMarkup.set(id,content+group('portraitDetail',portrait[id]))
   $('veil').before(svg)
  }
 
@@ -1354,7 +1893,7 @@ function loadShop(){
  const raw=localStorage.getItem(shopKey)
  const data=raw===null?{paid:{},gem:'classic',board:'level'}:JSON.parse(raw)
  if(!data?.paid||Array.isArray(data.paid)||typeof data.paid!=='object'||
-   !Object.values(data.paid).every(n=>Number.isSafeInteger(n)&&n>0))throw Error((gemEnglish?"Invalid inventory":'Inventario inválido'))
+   !Object.values(data.paid).every(n=>Number.isSafeInteger(n)&&n>0))throw Error((gemEnglish?localWord("Invalid inventory"):'Inventario inválido'))
  for(const type of ['gem','board','dress','prop','scene']){
   if(!catalog[type].some(p=>p.id===data[type]&&canUseItem(p)&&(!p.price||Object.hasOwn(data.paid,p.id))))data[type]=catalog[type][0].id
  }
@@ -1371,16 +1910,359 @@ const albumEarnings=()=>[...discoveries].reduce((sum,key)=>sum+discoveryPrize(ke
 const chestWon=i=>islandScores(i).every(Boolean)
 const vaultComplete=()=>chestRewards.every((_,i)=>chestWon(i))
 const chestEarnings=()=>chestRewards.reduce((sum,r,i)=>sum+(chestWon(i)?r.paws:0),0)
-const earnings=()=>daily.paws+albumEarnings()+chestEarnings()
-const available=()=>Math.max(0,earnings()-Object.values(inventory.paid).reduce((a,b)=>a+b,0))
-const pawsText=n=>n+(n===1?(gemEnglish?" paw print":' huella'):(gemEnglish?" paw prints":' huellas'))
+// The balance is the sum of unique durable receipts, never a read/modify/write counter.
+const prizePrefix='gemita.bonus.v1.'
+const prizes={day:5,week:25}
+const receipts=new Map()
+function readPrizes(){
+ const found=new Map()
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const k=localStorage.key(i)
+   if(!k?.startsWith(prizePrefix))continue
+   const [kind,period]=k.slice(prizePrefix.length).split('.')
+   const value=Number(localStorage.getItem(k))
+   if(Object.hasOwn(prizes,kind)&&/^\d+$/.test(period)&&k===prizePrefix+kind+'.'+period&&value===prizes[kind])found.set(k,value)
+  }
+  receipts.clear()
+  found.forEach((v,k)=>receipts.set(k,v))
+  return true
+ }catch{return false}
+}
+readPrizes()
+function bonusTotal(){let total=0;for(const value of receipts.values())total+=value;return total}
+const weekStart=day=>day-((day+3)%7)
+function prizeStatus(today){
+ const monday=weekStart(today)
+ const completed=new Set()
+ const totals=new Map()
+ for(const r of dailyRuns.values()){
+  if(r.day<monday||r.day>today)continue
+  const sum=totals.get(r.day)||emptyDay(r.day)
+  for(const [key] of dailyTasks(r.day))sum[key]+=r[key]
+  totals.set(r.day,sum)
+ }
+ for(const [d,sum] of totals)if(dailyTasks(d).every(([k,,goal])=>sum[k]>=goal))completed.add(d)
+ const day=daily.tasks.filter(([key,,goal])=>daily.sum[key]>=goal).length
+ const blocked=Array.from(receipts.keys()).some(k=>Number(k.split('.').pop())>today)
+ return {day,week:completed.size,monday,completed,blocked}
+}
+function displayPrizes(){
+ const today=daily.today,progress=prizeStatus(today)
+ const earned=Array.from(receipts.keys()).some(k=>k.startsWith(prizePrefix+'week.'))
+ $('bonusCoco').hidden=!earned
+ $('bonusCoco').alt=gemEnglish?localWord('Coco · Weekly champion'):'Coco · Campeona semanal'
+ for(const kind of ['day','week']){
+  const weekly=kind==='week',max=weekly?7:daily.tasks.length
+  const id=weekly?progress.monday:today,button=$(kind+'Claim')
+  const claimed=receipts.has(prizePrefix+kind+'.'+id)
+  const count=progress[kind]
+  const title=weekly?(gemEnglish?localWord('Full days'):'Días completos'):(gemEnglish?localWord('Today’s goals'):'Retos de hoy')
+  $(kind+'Progress').textContent=title+' · '+count+'/'+max
+  $(kind+'Due').textContent=weekly?(gemEnglish?localWord('Mon–Sun · +25 & Coco badge'):'Lun–dom · +25 e insignia de Coco'):(gemEnglish?localWord('Until midnight · +5 paw prints'):'Hasta medianoche · +5 huellas')
+  button.disabled=claimed||count!==max||!dailyOK||progress.blocked
+  button.textContent=claimed?(gemEnglish?localWord('✓ Claimed'):'✓ Cobrado'):(gemEnglish?localWord('Claim'):'Reclamar')
+  button.setAttribute('aria-label',button.textContent+' · '+title)
+  button.dataset.period=String(id)
+ }
+ $('bonusClock').hidden=!progress.blocked
+ $('bonusClock').textContent=gemEnglish?localWord('Check your device date.'):'Comprueba la fecha del dispositivo.'
+}
+function claimBonus(kind){
+ const today=dayNumber(),button=$(kind+'Claim')
+ if(today!==daily.today){refreshDaily();scheduleDay();return}
+ const progress=prizeStatus(today),id=kind==='week'?progress.monday:today
+ const key=prizePrefix+kind+'.'+id
+ if(button.dataset.period!==String(id)||!dailyOK||progress.blocked||progress[kind]!== (kind==='week'?7:daily.tasks.length))return
+ try{
+  if(localStorage.getItem(key)!==null){readPrizes();refreshDaily();return}
+  localStorage.setItem(key,String(prizes[kind]))
+  if(localStorage.getItem(key)!==String(prizes[kind]))throw Error('receipt')
+ }catch{
+  $('dailySave').hidden=false
+  return
+ }
+ receipts.set(key,prizes[kind])
+ refreshDaily()
+ $('prizeMessage').textContent=(gemEnglish?localWord('Great job! +'):'¡Bien hecho! +')+pawsText(prizes[kind])
+ $('claimCoco').src='coco-'+wear+'.webp'
+ $('closePrize').textContent=gemEnglish?localWord('Continue'):'Continuar'
+ const dog=shopPreview('coco',{art:looks[wear][2]})
+ dog.querySelector('.cocoSurface')?.remove()
+ dog.classList.add('happy')
+ $('claimModel').replaceChildren(dog)
+ $('champion').textContent=kind==='week'?(gemEnglish?localWord('★ Coco · Weekly champion'):'★ Coco · Campeona semanal'):(gemEnglish?localWord('All daily goals complete'):'Retos diarios completados')
+ $('claimDialog').showModal()
+ if(!calmEffects())animateUI($('claimStage'),[{transform:'translateY(0)'},{transform:'translateY(-13px) rotate(6deg)'},{transform:'translateY(0)'}],460)
+ if(!muted&&!effectsOff)chime(kind==='week'?3:1,true)
+}
+$('dayClaim').onclick=()=>claimBonus('day')
+$('weekClaim').onclick=()=>claimBonus('week')
+$('claimDialog').onclose=()=>$('claimModel').replaceChildren()
+$('closePrize').onclick=()=>$('claimDialog').close()
+window.addEventListener('storage',e=>{
+ if(e.key?.startsWith(prizePrefix)){readPrizes();refreshDaily();if(!$('shop').hidden)renderShop()}
+})
+
+let comboDate=0,comboDrop=0
+const comboLimit=30,prices=[50,30],bankKey='gemita.powers.v1'
+const powerText=(es,en)=>gemEnglish?localWord(en):es
+const powerName=i=>i?powerText('Coco Piloto','Pilot Coco'):powerText('Coco Dorada','Golden Coco')
+const emptyBank=()=>({day:0,total:0,days:{},events:{},bought:[0,0],used:[0,0],runs:{}})
+let bank=emptyBank(),bankOK=true
+const todayBank=()=>bank.day===dayNumber()?Object.values(bank.events).reduce((a,b)=>a+b,0):0
+const comboBank=()=>bank.total
+const powerCost=()=>prices.reduce((sum,c,i)=>sum+c*bank.bought[i],0)
+const stock=i=>bank.bought[i]-bank.used[i]
+function syncBank(){
+ try{
+  const raw=localStorage.getItem(bankKey)
+  const b=raw===null?emptyBank():JSON.parse(raw)
+  const nat=n=>Number.isSafeInteger(n)&&n>=0
+  const credits=Object.entries(b.days)
+  if(credits.some(([d,v])=>!nat(Number(d))||Number(d)>b.day||!nat(v)||v>comboLimit)||
+   credits.reduce((sum,[,v])=>sum+v,0)!==b.total||
+   Object.values(b.events).reduce((a,v)=>a+v,0)!==(b.days[b.day]||0))throw Error('credits')
+  if(!nat(b.day)||!nat(b.total)||!b.events||!b.runs||
+   ![b.bought,b.used].every(a=>Array.isArray(a)&&a.length===2&&a.every(nat))||
+   b.used.some((n,i)=>n>b.bought[i]||n!==Object.values(b.runs).filter(v=>v===i).length)||
+   Object.values(b.events).some(n=>!nat(n)||n>6)||
+   Object.values(b.events).reduce((a,v)=>a+v,0)>Math.min(comboLimit,b.total))throw Error('bank')
+  bank=b;bankOK=true
+ }catch{bankOK=false}
+ return bankOK
+}
+syncBank()
+function storeBank(b){
+ localStorage.setItem(bankKey,JSON.stringify(b))
+ bank=b
+}
+function walletLock(fn){
+ if(!navigator.locks)return Promise.reject(Error('locks'))
+ return navigator.locks.request(shopKey,()=>{
+  if(!syncBank())throw Error('wallet')
+  return fn()
+ })
+}
+function creditCombo(){
+ const day=comboDate||dayNumber(),id=runId+'.'+(comboDrop||serial),value=[0,0,1,2,4,6][Math.min(chain,5)]
+ return walletLock(()=>{
+  if(day<bank.day||day!==dayNumber())return
+  const events=day===bank.day?{...bank.events}:{}
+  const prior=events[id]||0,delta=Math.min(comboLimit-todayBank(),value-prior)
+  if(delta<=0)return
+  events[id]=prior+delta
+  storeBank({...bank,day,days:{...bank.days,[day]:todayBank()+delta},events,total:bank.total+delta})
+  if(!$('shop').hidden)shopBalance()
+  if(!$('daily').hidden)refreshDaily()
+  if($('powerBox').open)powerRender()
+ }).catch(()=>{bankOK=false;progressWarning()})
+}
+window.addEventListener('storage',e=>{
+ if(e.key!==bankKey)return
+ syncBank()
+ if(!$('shop').hidden)shopBalance()
+ if(!$('daily').hidden)refreshDaily()
+ if($('powerBox').open&&!powerBusy)powerRender()
+})
+// The last use and the resulting board share a single durable commit.
+function recoveredSession(raw){
+ if(!raw||!bank.after)return raw
+ const saved=JSON.parse(raw)
+ return saved.runId===bank.after.runId&&saved.mission&&saved.mission.helper==null?
+ JSON.stringify(bank.after):raw
+}
+let powerIndexUI=0,powerPlaying=false,powerBusy=false,powerConfirm=false,aim=null
+const boxPower=$('powerBox')
+function eligiblePower(){
+ return questRun&&!questRun.lit&&questRun.helper==null&&!Object.hasOwn(bank.runs,runId)
+}
+function powerHint(){
+ const b=$('buddy'),active=!!eligiblePower()&&state==='running'
+ b.classList.toggle('hasPower',active)
+ if(active){
+  b.setAttribute('role','button');b.tabIndex=0
+  b.setAttribute('aria-label',powerText('Usar poder de Coco','Use Coco power'))
+ }else{b.removeAttribute('role');b.removeAttribute('tabindex');b.removeAttribute('aria-label')}
+}
+$('buddy').addEventListener('keydown',e=>{
+ if(eligiblePower()&&state==='running'&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();openPowers(true)}
+})
+$('buddy').addEventListener('click',()=>{if(eligiblePower()&&state==='running')openPowers(true)})
+$('powerShop').onclick=()=>openPowers(false)
+function openPowers(play){
+ syncBank()
+ powerPlaying=play;powerConfirm=false;aim=null
+ powerIndexUI=stock(0)||!stock(1)?0:1
+ if(play){releaseControls();toggle()}
+ boxPower.classList.toggle('targeting',play)
+ powerRender()
+ boxPower.showModal()
+}
+boxPower.oncancel=e=>{if(powerBusy)e.preventDefault()}
+boxPower.onclose=()=>{
+ if(boxPower.open)return
+ powerMap.width=0
+ closeTryPower()
+ $('powerActor').replaceChildren()
+ for(const k of ['goldChoice','airChoice'])$(k).replaceChildren()
+ if(powerPlaying&&!document.hidden&&state==='paused'&&$('home').hidden)toggle()
+ powerPlaying=false
+}
+$('powerClose').onclick=()=>boxPower.close()
+function powerDog(i){
+ const dog=shopPreview('coco',{art:looks[i?8:5][2]})
+ dog.querySelector('.cocoSurface')?.remove()
+ const wrap=document.createElement('span')
+ wrap.className='powerDog'
+ const img=document.createElement('img');img.src='coco-'+(i?8:5)+'.webp';img.alt=''
+ wrap.append(img,dog)
+ return wrap
+}
+function powerRender(note=''){
+ renderTryPower()
+ const i=powerIndexUI,cost=prices[i],play=powerPlaying
+ $('powerTitle').textContent=play?powerText('Elige el objetivo','Choose a target'):powerText('Poderes de Coco','Coco powers')
+ $('powerWallet').textContent=pawsText(available())+' · '+powerText('Combos hoy ','Combos today ')+todayBank()+'/'+comboLimit
+ ;['goldChoice','airChoice'].forEach((id,j)=>{
+  const el=$(id)
+  el.disabled=powerBusy
+  el.setAttribute('aria-pressed',String(i===j))
+  if(!el.children.length)el.append(powerDog(j),document.createElement('strong'),document.createElement('small'))
+  el.children[1].textContent=powerName(j)
+  el.children[2].textContent=(play?'':pawsText(prices[j])+' · ')+powerText('Tienes ','Owned ')+stock(j)
+  el.onclick=()=>{powerIndexUI=j;powerConfirm=false;powerRender()}
+ })
+ $('powerEffect').textContent=i?powerText('Sobrevuela y limpia una fila.','Fly across and clear a row.'):powerText('Limpia una fila y una columna.','Clear a row and a column.')
+ $('powerStage').hidden=!play
+ $('powerRules').textContent=play?powerText('Toca el tablero. Solo gemas fijas.','Tap the board. Settled gems only.'):powerText('1 uso por misión normal. Toca a Coco junto al progreso.','Once per regular mission. Tap Coco by the progress bar.')
+ const hits=play?targetPower():[]
+ if(play)paintPower(hits)
+ const error=!bankOK||!dailyOK||!shopOK||!navigator.locks?powerText('Guardado no disponible','Saving unavailable'):bank.day>dayNumber()?powerText('Revisa la fecha','Check the date'):play?
+ !stock(i)?powerText('Sin unidades · Visita la tienda','Out of stock · Visit the shop'):!hits.length?powerText('Elige una zona con gemas','Choose an area with gems'):
+ '':available()<cost?powerText('Te faltan ','You need ')+pawsText(cost-available()):''
+ $('powerStatus').textContent=note||error||(play?hits.length+powerText(' gemas',' gems'):powerConfirm?powerText('Saldo final · ','Balance after · ')+pawsText(available()-cost):'×2 +1  ·  ×3 +2  ·  ×4 +4  ·  ×5+ +6')
+ $('powerOK').disabled=!!error||powerBusy
+ $('powerOK').textContent=play?powerText('Usar ','Use ')+powerName(i): (powerConfirm?powerText('Confirmar · ','Confirm · '):powerText('Canjear · ','Redeem · '))+pawsText(cost)
+ $('powerClose').textContent=powerText('Volver','Back')
+ $('powerClose').disabled=powerBusy
+}
+
+function targetPower(){
+ const hits=[]
+ if(aim)grid.forEach((row,y)=>row.forEach((v,x)=>{
+  if(v!==null&&(y===aim.y||(!powerIndexUI&&x===aim.x)))hits.push(y*8+x)
+ }))
+ return hits
+}
+const powerMap=$('powerMap')
+function paintPower(hits){
+ if(!powerMap.width)powerMap.width=800
+ const c=powerMap.getContext('2d')
+ c.clearRect(0,0,800,1400)
+ grid.forEach((row,y)=>row.forEach((v,x)=>{
+  const mark=aim&&(aim.y===y||(!powerIndexUI&&aim.x===x))
+  c.fillStyle=mark?'#947539':'#302554';c.fillRect(x*100+3,y*100+3,94,94)
+  if(v!==null)drawGem(c,x*100,y*100,v,specials[y][x])
+  if(hits.includes(y*8+x)){c.strokeStyle='#ffec87';c.lineWidth=7;c.strokeRect(x*100+4,y*100+4,92,92)}
+ }))
+ powerMap.setAttribute('aria-label',powerText('Objetivo · Flechas para elegir','Target · Arrow keys to select')+(aim?' · '+(aim.x+1)+', '+(aim.y+1):''))
+}
+powerMap.onclick=e=>{
+ if(questRun?.helper===2)return
+ if(powerBusy)return
+ const r=powerMap.getBoundingClientRect()
+ aim={x:Math.min(7,Math.floor((e.clientX-r.left)*8/r.width)),y:Math.min(13,Math.floor((e.clientY-r.top)*14/r.height))}
+ powerRender()
+}
+powerMap.onkeydown=e=>{
+ if(questRun?.helper===2)return
+ if(powerBusy||!e.key.startsWith('Arrow'))return
+ e.preventDefault()
+ aim??={x:3,y:13}
+ aim.x=Math.min(7,Math.max(0,aim.x+(e.key==='ArrowRight')-(e.key==='ArrowLeft')))
+ aim.y=Math.min(13,Math.max(0,aim.y+(e.key==='ArrowDown')-(e.key==='ArrowUp')))
+ powerRender()
+}
+function useHelper(i){
+ const hits=targetPower()
+ if(!hits.length||!stock(i)||!eligiblePower()||state!=='paused'||!piece||!$('home').hidden)throw Error('target')
+ const after=JSON.parse(runSnapshot())
+ const saved=JSON.parse(tabRevision||localStorage.getItem(sessionKey))
+ if(saved?.runId!==runId||saved.mission?.helper!=null||saved.serial!==serial)throw Error('session')
+ for(const n of hits){
+  const y=Math.floor(n/8),x=n%8
+  if(questRun.m.key==='ruby'&&after.specials[y][x]==='ruby'||
+     questRun.m.key==='stones'&&after.grid[y][x]>=STONE||
+     questRun.m.key==='gems'&&after.grid[y][x]<STONE)after.mission.value++
+  for(const a of [after.grid,after.owners,after.specials])a[y][x]=null
+ }
+ for(let x=0;x<8;x++){
+  let dest=13
+  for(let y=13;y>=0;y--)if(after.grid[y][x]!==null){
+   if(dest!==y)for(const a of [after.grid,after.owners,after.specials]){
+    a[dest][x]=a[y][x];a[y][x]=null
+   }
+   dest--
+  }
+ }
+ if(!piece.cells.every(([x,y])=>after.grid[piece.y+y][piece.x+x]===null))throw Error('blocked')
+ after.mission.helper=i
+ const used=bank.used.slice();used[i]++
+ storeBank({...bank,used,runs:{...bank.runs,[runId]:i},after})
+ grid=after.grid;owners=after.owners;specials=after.specials
+ questRun.helper=i;questRun.value=after.mission.value
+ checkpoint()
+}
+$('powerOK').onclick=async()=>{
+ if(powerBusy)return
+ const i=powerIndexUI,play=powerPlaying
+ if(!play&&!powerConfirm){powerConfirm=true;powerRender();$('powerOK').disabled=true;setTimeout(()=>{if(powerConfirm&&!powerBusy&&boxPower.open)powerRender()},380);return}
+ powerBusy=true;powerRender()
+ try{
+  await walletLock(()=>{
+   if(!boxPower.open||!dailyOK||!shopOK||dayNumber()<bank.day)throw Error('closed')
+   if(play)return useHelper(i)
+   inventory=loadShop()
+   if(!shopOK||available()<prices[i])throw Error('balance')
+   const bought=bank.bought.slice();bought[i]++
+   storeBank({...bank,bought})
+  })
+ }catch{
+  powerBusy=false;powerConfirm=false
+  powerRender(powerText('No se aplicó. Revisa saldo, espacio y objetivo.','Not applied. Check balance, space and target.'))
+  return
+ }
+ try{
+  if(!muted&&!effectsOff)chime(i?2:3,true)
+  if(play){
+   const actor=$('powerActor')
+   actor.replaceChildren(powerDog(i))
+   actor.style.top=(aim.y+.5)/14*100+'%'
+   actor.style.left=(aim.x+.5)/8*100+'%'
+   if(!calmEffects()){
+    const frames=i?[{left:'-10%'},{left:'110%'}]:[{scale:'.45'},{scale:'1.3'},{scale:'1'}]
+    await Promise.all([actor.animate(frames,780).finished,powerMap.animate([{filter:'brightness(1)'},{filter:'brightness(1.35)'},{filter:'brightness(1)'}],740).finished]).catch(()=>{})
+   }
+  }else shopBalance()
+ }finally{
+  powerBusy=false;powerConfirm=false
+  if(play)boxPower.close()
+  else powerRender(powerText('✓ Añadida al inventario','✓ Added to inventory'))
+ }
+}
+
+
+const earnings=()=>(lessonPaid()?5:0)+comboBank()+bonusTotal()+daily.paws+albumEarnings()+chestEarnings()
+const available=()=>Math.max(0,earnings()-powerCost()-Object.values(inventory.paid).reduce((a,b)=>a+b,0))
+const pawsText=n=>n+(n===1?(gemEnglish?localWord(" paw print"):' huella'):(gemEnglish?localWord(" paw prints"):' huellas'))
 let shopType='coco',shopping=false
 function dailyTasks(day){
  const i=day%7
  return [
-  ['pieces',(gemEnglish?"Place pieces":'Coloca piezas'),[8,10,12,10,8,12,10][i],2],
-  i%2?['gems',(gemEnglish?"Clear gems":'Elimina gemas'),16+4*i,3]:['points',(gemEnglish?"Score points":'Suma puntos'),200+50*i,3],
-  [['rows',(gemEnglish?"Complete rows":'Completa filas'),3],['caught',(gemEnglish?"Catch Coco":'Atrapa a Coco'),2],['powers',(gemEnglish?"Activate special gems":'Activa gemas especiales'),1],['rows',(gemEnglish?"Complete rows":'Completa filas'),5],['caught',(gemEnglish?"Catch Coco":'Atrapa a Coco'),1],['combo',(gemEnglish?"Get a ×2 combo":'Consigue un combo ×2'),1],['rows',(gemEnglish?"Complete rows":'Completa filas'),4]][i].concat(5)
+  ['pieces',(gemEnglish?localWord("Place pieces"):'Coloca piezas'),[8,10,12,10,8,12,10][i],2],
+  i%2?['gems',(gemEnglish?localWord("Clear gems"):'Elimina gemas'),16+4*i,3]:['points',(gemEnglish?localWord("Score points"):'Suma puntos'),200+50*i,3],
+  [['rows',(gemEnglish?localWord("Complete rows"):'Completa filas'),3],['caught',(gemEnglish?localWord("Catch Coco"):'Atrapa a Coco'),2],['powers',(gemEnglish?localWord("Activate special gems"):'Activa gemas especiales'),1],['rows',(gemEnglish?localWord("Complete rows"):'Completa filas'),5],['caught',(gemEnglish?localWord("Catch Coco"):'Atrapa a Coco'),1],['combo',(gemEnglish?localWord("Get a ×2 combo"):'Consigue un combo ×2'),1],['rows',(gemEnglish?localWord("Complete rows"):'Completa filas'),4]][i].concat(5)
  ]
 }
 const dailyRuns=new Map()
@@ -1452,7 +2334,7 @@ function recordDay(kind,amounts){
  const gain=daily.paws-old.paws
  if(gain){
   const unlocks=looks.slice(dailyLooks,shopLooks).filter(([cost,,,,stat])=>old[stat]<cost&&daily[stat]>=cost)
-  const title=daily.done>old.done?(gemEnglish?"Daily challenge ":'Reto diario ')+daily.done+'/3':(gemEnglish?"Streak of ":'Racha de ')+daily.streak+(daily.streak===1?(gemEnglish?" day":' día'):(gemEnglish?" days":' días'))
+  const title=daily.done>old.done?(gemEnglish?localWord("Daily challenge "):'Reto diario ')+daily.done+'/3':(gemEnglish?localWord("Streak of "):'Racha de ')+daily.streak+(daily.streak===1?(gemEnglish?localWord(" day"):' día'):(gemEnglish?localWord(" days"):' días'))
   const toast=$('dailyToast')
   toast.textContent=title+' · +'+gain+' 🐾'+unlocks.map(a=>' · '+a[1]).join('')
   toast.hidden=false
@@ -1469,14 +2351,15 @@ function refreshDaily(){
  $('dayCount').textContent=(done===3?'✓ ':'')+done+'/3 · 🔥 '+streak
  if($('fitting').open)drawFitting()
  if($('daily').hidden)return
- $('dailyDate').textContent=new Date().toLocaleDateString((gemEnglish?"en-US":'es-ES'),{day:'numeric',month:'long'})+(gemEnglish?" · Until midnight":' · Hasta medianoche')
- $('pawTotal').textContent=available()+(gemEnglish?" · Shop →":' · Tienda →')
- $('streakLabel').textContent='🔥 '+streak+(streak===1?(gemEnglish?" day":' día'):(gemEnglish?" days":' días'))+(gemEnglish?" · Best ":' · Récord ')+best
+ refreshCompanion()
+ $('dailyDate').textContent=new Date().toLocaleDateString(uiLanguage,{day:'numeric',month:'long'})+(gemEnglish?localWord(" · Until midnight"):' · Hasta medianoche')
+ $('pawTotal').textContent=available()+(gemEnglish?localWord(" · Shop →"):' · Tienda →')
+ $('streakLabel').textContent='🔥 '+streak+(streak===1?(gemEnglish?localWord(" day"):' día'):(gemEnglish?localWord(" days"):' días'))+(gemEnglish?localWord(" · Best "):' · Récord ')+best
  const filled=streak&&sum.pieces?(streak-1)%7+1:streak%7
  $('week').replaceChildren(...weekBonus.map((bonus,i)=>{
   const box=document.createElement('span')
   box.className=i<filled?'earned':!sum.pieces&&i===filled?'today':''
-  box.textContent=(gemEnglish?"Day ":'Día ')+(i+1)
+  box.textContent=earlyText('Día','Day');box.append(document.createElement('br'),String(i+1))
   const value=document.createElement('b')
   value.textContent=(i<filled?'✓ ':'+')+bonus
   box.append(value)
@@ -1493,9 +2376,10 @@ function refreshDaily(){
   return item
  }))
  const next=looks.slice(dailyLooks,shopLooks).find(([cost,,,,stat])=>stat==='paws'&&cost>paws)
- $('dailyPrize').textContent=next?next[1]+(gemEnglish?" at ":' a las ')+next[0]+(gemEnglish?" paw prints":' huellas'):(gemEnglish?"Paw print collection complete!":'¡Colección de huellas completa!')
+ $('dailyPrize').textContent=next?next[1]+(gemEnglish?localWord(" at "):' a las ')+next[0]+(gemEnglish?localWord(" paw prints"):' huellas'):(gemEnglish?localWord("Paw print collection complete!"):'¡Colección de huellas completa!')
+ displayPrizes()
  $('dailySave').hidden=dailyOK
- $('dailyPlay').textContent=state==='paused'?(gemEnglish?"▶ Continue game":'▶ Continuar partida'):(gemEnglish?"▶ Play Classic":'▶ Jugar en Clásico')
+ $('dailyPlay').textContent=state==='paused'?(gemEnglish?localWord("▶ Continue game"):'▶ Continuar partida'):(gemEnglish?localWord("▶ Play Classic"):'▶ Jugar en Clásico')
 }
 function scheduleDay(){
  clearTimeout(dailyTimer)
@@ -1520,7 +2404,7 @@ let questRun=null,selectedQuest=0,wear=0,stars=missions.map(()=>0),storageOK=tru
 const totalStars=()=>stars.reduce((a,b)=>a+b,0)
 const islandScores=island=>stars.slice(island*10,island*10+10)
 const islandStars=island=>islandScores(island).reduce((a,b)=>a+b,0)
-const islandNames=[(gemEnglish?"Ruby Island":'Isla Rubí'),(gemEnglish?"Aurora Island":'Isla Aurora'),(gemEnglish?"Ember Island":'Isla Brasa'),(gemEnglish?"Jade Island":'Isla Jade')]
+const islandNames=[(gemEnglish?localWord("Ruby Island"):'Isla Rubí'),(gemEnglish?localWord("Aurora Island"):'Isla Aurora'),(gemEnglish?localWord("Ember Island"):'Isla Brasa'),(gemEnglish?localWord("Jade Island"):'Isla Jade')]
 const islandOf=i=>Math.floor(i/10)
 const islandOpen=island=>stars.slice(0,island*10).every(Boolean)
 const canPlay=i=>!!missions[i]&&islandOpen(islandOf(i))&&(!i||!!stars[i-1])
@@ -1594,8 +2478,29 @@ const accessoryMounts=new Map()
 for(const [mount,indices] of Object.entries({
  neck:[2,7,12,17,23],leftEar:[3,11,14,19,22,26],rightEar:[1,6,16,21],glasses:[25],goggles:[8]
 }))for(const index of indices)accessoryMounts.set(looks[index][2],mount)
+function cocoStill(dog){
+ const box=dog.viewBox.baseVal
+ const id=Number(dog.dataset.hat)||0
+ let image=dog.querySelector(':scope > .cocoStill')
+ if(!image){
+  image=document.createElementNS(dog.namespaceURI,'image')
+  image.setAttribute('class','cocoStill')
+  image.setAttribute('aria-hidden','true')
+  dog.append(image)
+ }
+ for(const key of ['x','y','width','height'])image.setAttribute(key,box[key])
+ const src=box.height<350?'face-'+id+'.webp':id?'coco-'+id+'.webp':'homeCoco.webp'
+ if(image.getAttribute('href')!==src)image.setAttribute('href',src)
+}
+function cloneCoco(source){
+ const dog=source.cloneNode(true)
+ dog.querySelector(':scope > .cocoSurface')?.remove()
+ dog.classList.remove('hasSurface')
+ return dog
+}
 function putAccessory(dog,art){
  dog.dataset.hat=Math.max(0,looks.findIndex(l=>l[2]===art))
+ cocoStill(dog)
  dog.querySelector('.accessory')?.remove()
  if(!art&&dog.dataset.outfit==='islandQueen')art=coronet('#ffda63','#007c83','#ff2663')+pin(186,86,'#47dfff',.47)+pin(303,86,'#21f795',.47)+pin(247,39,'#ff5609',.48)
  if(!art)return
@@ -1605,6 +2510,8 @@ function putAccessory(dog,art){
  else dog.querySelector('.cocoHead').insertAdjacentHTML('beforeend',accessory)
 }
 function dress(){
+ const poster=wear===0?'homeCoco.webp':'coco-'+wear+'.webp'
+ $('mascot').style.setProperty('--home-portrait','url("'+poster+'")')
  for(const dog of [homeDog,gameDog]){
   decorateBody(dog,inventory)
   putAccessory(dog,looks[wear][2])
@@ -1612,7 +2519,7 @@ function dress(){
 }
 function shopPreview(type,item){
  if(type==='scene'){
-  const image=$(item.id).cloneNode(true)
+  const image=copyScene($(item.id))
   image.removeAttribute('id')
   image.removeAttribute('class')
   image.setAttribute('preserveAspectRatio','xMidYMid slice')
@@ -1625,7 +2532,7 @@ function shopPreview(type,item){
   return dog
  }
  if(type==='coco'){
-  const dog=homeDog.cloneNode(true)
+  const dog=cloneCoco(homeDog)
   dog.classList.remove('spinJoy','sitJoy')
   dog.querySelector('.turnFrames')?.remove()
   dog.removeAttribute('tabindex')
@@ -1645,13 +2552,14 @@ function shopPreview(type,item){
  return canvas
 }
 function shopBalance(){
+ $('powerShop').textContent=powerText('✦ Poderes de Coco','✦ Coco powers')+' · '+todayBank()+'/'+comboLimit
  $('shopCount').textContent=pawsText(available())
  $('balance').textContent=pawsText(available())
- $('shopHistory').textContent=earnings()+(gemEnglish?" earned · ":' ganadas · ')+chestEarnings()+(gemEnglish?" from chests · ":' de cofres · ')+Object.values(inventory.paid).reduce((a,b)=>a+b,0)+(gemEnglish?" spent":' gastadas')
+ $('shopHistory').textContent=earnings()+(gemEnglish?localWord(" earned · "):' ganadas · ')+chestEarnings()+(gemEnglish?localWord(" from chests · "):' de cofres · ')+ (powerCost()+Object.values(inventory.paid).reduce((a,b)=>a+b,0))+(gemEnglish?localWord(" spent"):' gastadas')
 }
 function renderShop(message=''){
  shopBalance()
- $('shopStatus').textContent=!shopOK||!dailyOK?(gemEnglish?"Saving unavailable. Purchases disabled.":'Guardado no disponible. Las compras están desactivadas.'):message||(gemEnglish?"Choose a design to buy or equip.":'Elige un diseño para comprarlo o equiparlo.')
+ $('shopStatus').textContent=!shopOK||!dailyOK?(gemEnglish?localWord("Saving unavailable. Purchases disabled."):'Guardado no disponible. Las compras están desactivadas.'):message||(gemEnglish?localWord("Choose a design to buy or equip."):'Elige un diseño para comprarlo o equiparlo.')
  for(const btn of $('shopTabs').children)btn.setAttribute('aria-pressed',String(btn.dataset.type===shopType))
  const type=shopType==='suit'?'dress':shopType
  const shelf=exclusiveShelves[shopType]||catalog[type]
@@ -1663,17 +2571,17 @@ function renderShop(message=''){
   btn.disabled=active||shopping||!shopOK||!dailyOK
   btn.className=active?'equipped':owned?'owned':''
   name.textContent=item.name
-  tag.textContent=active?(gemEnglish?"✓ Equipped":'✓ En uso'):item.legendary?(gemEnglish?"★ Equip":'★ Equipar'):owned?(gemEnglish?"Equip":'Equipar'):pawsText(item.price)
+  tag.textContent=active?(gemEnglish?localWord("✓ Equipped"):'✓ En uso'):item.legendary?(gemEnglish?localWord("★ Equip"):'★ Equipar'):owned?(gemEnglish?localWord("Equip"):'Equipar'):pawsText(item.price)
   btn.append(shopPreview(type,item),name,tag)
   btn.onclick=()=>{
    if(owned)return useProduct(type,item)
    const left=available()-item.price
    if(left<0){
-    $('shopStatus').textContent=(gemEnglish?"You need":'Te falta')+(left===-1?' ':(gemEnglish?" ":'n '))+pawsText(-left)+(gemEnglish?" to buy ":' para comprar ')+item.name+'.'
+    $('shopStatus').textContent=(gemEnglish?localWord("You need"):'Te falta')+(left===-1?' ':(gemEnglish?" ":'n '))+pawsText(-left)+(gemEnglish?localWord(" to buy "):' para comprar ')+item.name+'.'
     return
    }
    $('orderName').textContent=item.name
-   $('orderInfo').textContent=(gemEnglish?"Price of ":'Precio de ')+pawsText(item.price)+'. Te quedará'+(left===1?' ':(gemEnglish?" ":'n '))+pawsText(left)+'.'
+   $('orderInfo').textContent=(gemEnglish?localWord("Price of "):'Precio de ')+pawsText(item.price)+' · '+earlyText('Saldo final','Remaining balance')+' '+pawsText(left)+'.'
    $('orderPreview').replaceChildren(shopPreview(type,item))
    $('buyNow').onclick=()=>{$('order').close();useProduct(type,item,left)}
    $('order').showModal()
@@ -1711,7 +2619,7 @@ function fitBackground(node,scene){
  const id=chosenScene({scene:scene.id})
  if(node.dataset.scene===id)return
  node.dataset.scene=id
- const source=$(id),image=source.cloneNode(true)
+ const source=$(id),image=copyScene(source)
  image.removeAttribute('id');image.removeAttribute('class')
  image.querySelectorAll('defs,[id]').forEach(part=>part.tagName==='defs'?part.remove():part.removeAttribute('id'))
  node.style.backgroundImage=getComputedStyle(id==='sky'?document.body:source).backgroundImage
@@ -1722,15 +2630,15 @@ function renderFavorites(){
  list.replaceChildren()
  try{
   const entries=readFavorites()
-  $('viewFavorites').textContent=(gemEnglish?"♥ Favorites · ":'♥ Favoritos · ')+entries.length
-  if(!entries.length)list.textContent=(gemEnglish?"Save a look in the fitting room to see it here.":'Guarda una combinación en el probador para verla aquí.')
+  $('viewFavorites').textContent=(gemEnglish?localWord("♥ Favorites · "):'♥ Favoritos · ')+entries.length
+  if(!entries.length)list.textContent=(gemEnglish?localWord("Save a look in the fitting room to see it here."):'Guarda una combinación en el probador para verla aquí.')
   for(const entry of entries){
    const {items,name,key}=entry,price=costOf(items)
    const row=document.createElement('div'),equip=document.createElement('button'),remove=document.createElement('button')
    const info=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),action=document.createElement('em')
    title.textContent=name
    detail.textContent=Object.values(items).map(item=>item.name).join(' · ')
-   action.textContent=price?(gemEnglish?"Try · ":'Probar · ')+pawsText(price):(gemEnglish?"Equip":'Equipar')
+   action.textContent=price?(gemEnglish?localWord("Try · "):'Probar · ')+pawsText(price):(gemEnglish?localWord("Equip"):'Equipar')
    info.append(title,detail,action)
    equip.className='equipFavorite'
    equip.append(outfitDog(items),info)
@@ -1747,29 +2655,29 @@ function renderFavorites(){
     }
    }
    remove.textContent='×'
-   remove.setAttribute('aria-label',(gemEnglish?"Remove ":'Eliminar ')+name)
+   remove.setAttribute('aria-label',(gemEnglish?localWord("Remove "):'Eliminar ')+name)
    remove.onclick=async()=>{
-    if(!await gemConfirm((gemEnglish?"Remove “":'¿Eliminar «')+name+(gemEnglish?"” from favorites? You will keep the items.":'» de favoritos? Conservarás los artículos.')))return
-    try{localStorage.removeItem(key);renderFavorites()}catch{$('favNotice').textContent=(gemEnglish?"Could not remove.":'No se pudo eliminar.')}
+    if(!await gemConfirm((gemEnglish?localWord("Remove “"):'¿Eliminar «')+name+(gemEnglish?localWord("” from favorites? You will keep the items."):'» de favoritos? Conservarás los artículos.')))return
+    try{localStorage.removeItem(key);renderFavorites()}catch{$('favNotice').textContent=(gemEnglish?localWord("Could not remove."):'No se pudo eliminar.')}
    }
    row.append(equip,remove);list.append(row)
   }
- }catch{list.textContent=(gemEnglish?"Could not access favorites in this browser.":'No se pudo acceder a los favoritos de este navegador.')}
+ }catch{list.textContent=(gemEnglish?localWord("Could not access favorites in this browser."):'No se pudo acceder a los favoritos de este navegador.')}
 }
 $('saveFavorite').onclick=()=>{
  const items=Object.fromEntries(Object.entries(fitChoice).map(([type,item])=>[type,item.id]))
  try{
   const duplicate=readFavorites().find(entry=>Object.keys(items).every(type=>entry.items[type].id===items[type]))
-  const name=$('fitName').value.trim()||duplicate?.name||(gemEnglish?"Outfit ":'Conjunto ')+(readFavorites().length+1)+' · '+fitChoice.dress.name
+  const name=$('fitName').value.trim()||duplicate?.name||(gemEnglish?localWord("Outfit "):'Conjunto ')+(readFavorites().length+1)+' · '+fitChoice.dress.name
   const key=duplicate?.key||favoritePrefix+Date.now()+'.'+Math.random().toString(36).slice(2)
   localStorage.setItem(key,JSON.stringify({name,items}))
   $('fitName').value=''
   renderFavorites()
-  $('fitCost').textContent='♥ '+name+(gemEnglish?" · Saved without spending paw prints":' · Guardado sin gastar huellas')
- }catch{$('fitCost').textContent=(gemEnglish?"Could not save this outfit.":'No se ha podido guardar el conjunto.')}
+  $('fitCost').textContent='♥ '+name+(gemEnglish?localWord(" · Saved without spending paw prints"):' · Guardado sin gastar huellas')
+ }catch{$('fitCost').textContent=(gemEnglish?localWord("Could not save this outfit."):'No se ha podido guardar el conjunto.')}
 }
 $('viewFavorites').onclick=()=>{
- $('favNotice').textContent=(gemEnglish?"Tap to equip. Try unowned items before buying.":'Toca para equipar. Si faltan artículos, podrás probarlos antes de comprar.')
+ $('favNotice').textContent=(gemEnglish?localWord("Tap to equip. Try unowned items before buying."):'Toca para equipar. Si faltan artículos, podrás probarlos antes de comprar.')
  renderFavorites()
  $('favorites').showModal()
 }
@@ -1825,7 +2733,7 @@ $('fitReset').onclick=()=>setFitAngle(null)
 function updateFitAngle(manual){
  if(manual)$('fitReset').firstElementChild.textContent=fitAngle+'°'
  fitRotate.setAttribute('aria-valuenow',manual?fitAngle:initialFitAngle())
- fitRotate.setAttribute('aria-valuetext',manual?fitAngle+(gemEnglish?" degrees":' grados'):(gemEnglish?"Default view":'Vista inicial'))
+ fitRotate.setAttribute('aria-valuetext',manual?fitAngle+(gemEnglish?localWord(" degrees"):' grados'):(gemEnglish?localWord("Default view"):'Vista inicial'))
 }
 function previewFitMotion(spin=false){
  cancelAnimationFrame(fitPaint)
@@ -1836,23 +2744,23 @@ function previewFitMotion(spin=false){
  const mode=$('fitMode')
  mode.textContent=model?'3D':'2D'
  mode.disabled=!possible
- mode.title=window.cocoModel?.failed?(gemEnglish?"3D unavailable on this device":'3D no disponible en este dispositivo'):(gemEnglish?"Switch between 3D and original art":'Alternar 3D y dibujo original')
+ mode.title=window.cocoModel?.failed?(gemEnglish?localWord("3D unavailable on this device"):'3D no disponible en este dispositivo'):(gemEnglish?localWord("Switch between 3D and original art"):'Alternar 3D y dibujo original')
  mode.setAttribute('aria-pressed',String(model))
  $('fitHint').hidden=manual||spin
  $('fitReset').hidden=!manual
  updateFitAngle(manual)
  const sit=$('fitSit'),turn=$('fitSpin')
- sit.textContent=fitSeated?(gemEnglish?"Stand up":'Levantarse'):(gemEnglish?"Sit":'Sentarse')
+ sit.textContent=fitSeated?(gemEnglish?localWord("Stand up"):'Levantarse'):(gemEnglish?localWord("Sit"):'Sentarse')
  sit.setAttribute('aria-pressed',String(fitSeated))
  turn.classList.toggle('playing',spin)
- turn.textContent=spin&&reducedMotion.matches?(gemEnglish?"Front":'De frente'):(gemEnglish?"Spin":'Pirueta')
+ turn.textContent=spin&&reducedMotion.matches?(gemEnglish?localWord("Front"):'De frente'):(gemEnglish?localWord("Spin"):'Pirueta')
  if(window.cocoModel?.show(model?{host:$('fitDog'),dress:fitChoice.dress.id,hat:fitChoice.coco.look,prop:fitChoice.prop.id,
   angle:fitAngle??initialFitAngle(),seated:fitSeated,spin,reduced:reducedMotion.matches,
   done:()=>turn.classList.remove('playing'),fallback:()=>{fit3D=false;previewFitMotion()}}:null))return
  const dog=outfitDog(fitChoice)
  $('fitDog').replaceChildren(dog)
  if(manual&&!fitSeated){
-  turn.textContent=(gemEnglish?"Spin":'Pirueta')
+  turn.textContent=(gemEnglish?localWord("Spin"):'Pirueta')
   buildTurn(dog,fitAngle)
   return
  }
@@ -1864,7 +2772,7 @@ function previewFitMotion(spin=false){
    a.pause()
    a.currentTime=spin?930:750
   }
-  turn.textContent=spin?(gemEnglish?"Front":'De frente'):(gemEnglish?"Spin":'Pirueta')
+  turn.textContent=spin?(gemEnglish?localWord("Front"):'De frente'):(gemEnglish?localWord("Spin"):'Pirueta')
  }else if(spin){
   dog.addEventListener('animationend',event=>{
    if(event.animationName==='turnRest'&&dog.parentNode===$('fitDog'))previewFitMotion()
@@ -1873,19 +2781,20 @@ function previewFitMotion(spin=false){
 }
 $('fitSit').onclick=()=>{
  fitSeated=!fitSeated
- $('fitSpin').textContent=(gemEnglish?"Spin":'Pirueta')
+ $('fitSpin').textContent=(gemEnglish?localWord("Spin"):'Pirueta')
  previewFitMotion()
 }
 $('fitSpin').onclick=()=>{
  fitSeated=false
  const turn=!(reducedMotion.matches&&$('fitSpin').classList.contains('playing'))
- $('fitSpin').textContent=(gemEnglish?"Spin":'Pirueta')
+ $('fitSpin').textContent=(gemEnglish?localWord("Spin"):'Pirueta')
  previewFitMotion(turn)
 }
 // A paused CSS animation can keep a separate compositor layer per cloud.
 // Keep its exact transform and opacity while the fitting room covers the sky.
 let stillSky=[]
 function freezeSky(){
+ if(window.CSS?.supports?.('selector(body:has(#fitting[open]))'))return
  const sky=document.querySelector('body>svg.living')
  if(!sky?.getAnimations||stillSky.length)return
  const nodes=new Map()
@@ -1924,10 +2833,14 @@ $('fitting').addEventListener('close',()=>{
  window.cocoModel?.show(null)
  fitAngle=fitDrag=null
  $('fitDog').replaceChildren()
+ $('fitBoard').width=0
+ $('fitSky').replaceChildren()
+ delete $('fitSky').dataset.scene
 })
 function drawFitting(changed){
  const {coco,gem,board}=fitChoice
  if(!changed||changed==='board'||changed==='gem'){
+ if(!$('fitBoard').width)$('fitBoard').width=600
  const c=$('fitBoard').getContext('2d')
  paintBoardSurface(c,6,5,board)
  const sample=[[null,null,0,0,0],[null,null,null,0], [1], [1,1,null,4,4,2],[3,3,3,4,null,2]]
@@ -1939,8 +2852,8 @@ function drawFitting(changed){
   if(!updated)previewFitMotion()
  }
  const price=costOf(fitChoice),left=available()-price
- $('fitCost').textContent=(gemEnglish?"Balance of ":'Saldo de ')+pawsText(available())+' · '+(left<0?(gemEnglish?"Need":'Falta')+(left===-1?' ':(gemEnglish?" ":'n '))+pawsText(-left):price?(gemEnglish?"Total of ":'Total de ')+pawsText(price):(gemEnglish?"Free":'Sin coste'))
- $('fitApply').textContent=price?(gemEnglish?"Review purchase":'Revisar compra'):(gemEnglish?"Equip":'Equipar')
+ $('fitCost').textContent=(gemEnglish?localWord("Balance of "):'Saldo de ')+pawsText(available())+' · '+(left<0?(gemEnglish?localWord("Need"):'Falta')+(left===-1?' ':(gemEnglish?" ":'n '))+pawsText(-left):price?(gemEnglish?localWord("Total of "):'Total de ')+pawsText(price):(gemEnglish?localWord("Free"):'Sin coste'))
+ $('fitApply').textContent=price?(gemEnglish?localWord("Review purchase"):'Revisar compra'):(gemEnglish?localWord("Equip"):'Equipar')
  $('fitApply').disabled=left<0||shopping||!shopOK||!dailyOK
 }
 function costOf(items){
@@ -1971,13 +2884,13 @@ $('fitApply').onclick=()=>{
  const selection={...fitChoice},price=costOf(selection),left=available()-price
  if(left<0){drawFitting();return}
  if(!price){$('fitting').close();applyProducts(selection);return}
- $('orderName').textContent=(gemEnglish?"Buy outfit":'Comprar conjunto')
+ $('orderName').textContent=(gemEnglish?localWord("Buy outfit"):'Comprar conjunto')
  $('orderPreview').replaceChildren(...Object.values(selection).filter(item=>costOf({item})).map(item=>{
   const line=document.createElement('div')
-  line.textContent=item.name+' · '+(costOf({item})?pawsText(item.price):(gemEnglish?"Free":'Sin coste'))
+  line.textContent=item.name+' · '+(costOf({item})?pawsText(item.price):(gemEnglish?localWord("Free"):'Sin coste'))
   return line
  }))
- $('orderInfo').textContent=(gemEnglish?"Total of ":'Total de ')+pawsText(price)+'. Saldo final de '+pawsText(left)+'.'
+ $('orderInfo').textContent=(gemEnglish?localWord("Total of "):'Total de ')+pawsText(price)+' · '+earlyText('Saldo final','Remaining balance')+' '+pawsText(left)+'.'
  $('buyNow').onclick=()=>{
   $('order').close();$('fitting').close()
   applyProducts(selection,left,price)
@@ -1994,13 +2907,14 @@ async function applyProducts(items,confirmedBalance=null,confirmedPrice=0){
  function commit(){
   // Leer el inventario dentro del bloqueo, también si otra pestaña acaba de comprar.
   inventory=loadShop()
+  if(!syncBank())throw Error("wallet")
   if(!Object.values(items).every(canUseItem)){
-   result=items.dress?.vaultOnly?(gemEnglish?"Open all four chests to equip this outfit.":'Abre los cuatro cofres para equipar este conjunto.'):(gemEnglish?"Complete the fusion collection to equip the reward.":'Completa la colección de fusiones para equipar el premio.')
+   result=items.dress?.vaultOnly?(gemEnglish?localWord("Open all four chests to equip this outfit."):'Abre los cuatro cofres para equipar este conjunto.'):(gemEnglish?localWord("Complete the fusion collection to equip the reward."):'Completa la colección de fusiones para equipar el premio.')
    return
   }
   const price=costOf(items)
   if(price!==confirmedPrice||price&&(available()<price||available()-price!==confirmedBalance)){
-   result=(gemEnglish?"Your balance or purchase changed. Check your selection.":'El saldo o la compra ha cambiado. Revisa tu selección.')
+   result=(gemEnglish?localWord("Your balance or purchase changed. Check your selection."):'El saldo o la compra ha cambiado. Revisa tu selección.')
    return
   }
   const next={...inventory,paid:{...inventory.paid}}
@@ -2016,9 +2930,9 @@ async function applyProducts(items,confirmedBalance=null,confirmedPrice=0){
   if(!items.coco&&(items.dress||items.prop))dress()
   if(items.gem||items.board)applySkins()
   if(items.scene)showScene(chosenScene())
-  const name=Object.keys(items).length===1?Object.values(items)[0].name:(gemEnglish?"Outfit":'Conjunto')
-  result=name+(price?(gemEnglish?" · Purchased and equipped.":' · Compra realizada y equipada.'):(gemEnglish?" · Design equipped.":' · Diseño equipado.'))
-  if(items.coco&&!storageOK)result=(gemEnglish?"Item saved. Equip it again after reloading.":'Artículo guardado. Vuelve a equiparlo al recargar.')
+  const name=Object.keys(items).length===1?Object.values(items)[0].name:(gemEnglish?localWord("Outfit"):'Conjunto')
+  result=name+(price?(gemEnglish?localWord(" · Purchased and equipped."):' · Compra realizada y equipada.'):(gemEnglish?localWord(" · Design equipped."):' · Diseño equipado.'))
+  if(items.coco&&!storageOK)result=(gemEnglish?localWord("Item saved. Equip it again after reloading."):'Artículo guardado. Vuelve a equiparlo al recargar.')
  }
  try{
   if(navigator.locks)await navigator.locks.request(shopKey,commit)
@@ -2057,21 +2971,68 @@ window.addEventListener('storage',e=>{
  }catch{shopOK=false}
 })
 let dailyWardrobe=false
+const wardrobeFrame=document.createElement('canvas')
+wardrobeFrame.className='wardrobeArt'
+wardrobeFrame.width=370
+wardrobeFrame.height=414
+wardrobeFrame.setAttribute('role','img')
+const wardrobeBuffer=document.createElement('canvas')
+let wardrobeKey='',wardrobeWait=0
+const initialLook=$('modelDog').firstElementChild
+initialLook.src='coco-'+wear+'.webp'
+initialLook.alt='Coco · '+looks[wear][1]
+function showWardrobeCoco(){
+ const host=$('modelDog'),id=wear
+ const key=JSON.stringify([id,inventory.dress,inventory.prop])
+ const title='Coco · '+looks[id][1]
+ host.setAttribute('aria-label',title)
+ if(wardrobeKey===key&&host.contains(wardrobeFrame))return
+ function present(source){
+  const c=wardrobeFrame.getContext('2d')
+  c.globalCompositeOperation='copy'
+  c.drawImage(source,0,0,370,414)
+  c.globalCompositeOperation='source-over'
+  wardrobeFrame.setAttribute('aria-label',title)
+  if(!host.contains(wardrobeFrame))host.replaceChildren(wardrobeFrame)
+ }
+ const request=++wardrobeWait
+ wardrobeKey=''
+ if(window.cocoModel?.ready){
+  try{
+   wardrobeBuffer.width=370;wardrobeBuffer.height=414
+   if(window.cocoModel.portrait(wardrobeBuffer,inventory.dress||'plain',id,inventory.prop||'empty')&&
+      wardrobeBuffer.getContext('2d').getImageData(160,170,48,64).data.some((v,i)=>i%4===3&&v>128)){
+    present(wardrobeBuffer)
+    wardrobeKey=key
+    host.dataset.render='live'
+    return
+   }
+  }catch(error){console.warn('Coco portrait',error)}
+  finally{wardrobeBuffer.width=0}
+ }
+ // No conservar un clon de foreignObject. Los respaldos se generan con el mismo modelo.
+ const photo=new Image()
+ photo.onload=()=>{
+  if(request!==wardrobeWait||wear!==id)return
+  present(photo);wardrobeKey='';host.dataset.render='still'
+ }
+ photo.onerror=()=>{if(request===wardrobeWait&&!host.contains(wardrobeFrame))host.dataset.render='waiting'}
+ photo.src='coco-'+id+'.webp'
+}
+window.addEventListener('coco-ready',()=>{if(!$('wardrobe').hidden)showWardrobeCoco()})
 function wardrobe(fromDaily=false){
  if($('wardrobe').hidden)dailyWardrobe=fromDaily===true
- $('backMap').textContent=dailyWardrobe?(gemEnglish?"← Daily challenges":'← Desafíos diarios'):(gemEnglish?"← Missions":'← Misiones')
+ $('backMap').textContent=dailyWardrobe?(gemEnglish?localWord("← Daily challenges"):'← Desafíos diarios'):(gemEnglish?localWord("← Missions"):'← Misiones')
  const scroll=$('wardrobe').hidden?null:$('outfits').scrollTop
  showPanel('wardrobe')
- const model=shopPreview('coco',{art:looks[wear][2]})
- model.removeAttribute('tabindex');model.setAttribute('role','img')
- $('modelDog').replaceChildren(model)
- $('wardrobeTotal').textContent=dailyWardrobe?(gemEnglish?"Daily rewards · ":'Premios diarios · ')+daily.paws+(gemEnglish?" paw prints · Best ":' huellas · Récord ')+daily.best:'★ '+totalStars()+' / '+missions.length*3+' · '+(storageOK?(gemEnglish?"Choose an accessory":'Elige un accesorio'):(gemEnglish?"This session only":'Solo en esta sesión'))
+ showWardrobeCoco()
+ $('wardrobeTotal').textContent=dailyWardrobe?(gemEnglish?localWord("Daily rewards · "):'Premios diarios · ')+daily.paws+(gemEnglish?localWord(" paw prints · Best "):' huellas · Récord ')+daily.best:'★ '+totalStars()+' / '+missions.length*3+' · '+(storageOK?(gemEnglish?localWord("Choose an accessory"):'Elige un accesorio'):(gemEnglish?localWord("This session only"):'Solo en esta sesión'))
  $('outfits').replaceChildren()
  looks.forEach(([cost,name,,island=0],i)=>{
   if(dailyWardrobe&&i&&island!==-1)return
   if(!dailyWardrobe&&(!i||island!==(looks[i-1][3]||0))){
    const heading=document.createElement('b')
-   heading.textContent=island===-3?(gemEnglish?"Chest exclusives":'Exclusivos de los cofres'):island===-2?(gemEnglish?"Coco’s shop":'Tienda de Coco'):island===-1?(gemEnglish?"Daily rewards · ":'Premios diarios · ')+daily.paws+(gemEnglish?" paw prints · Best ":' huellas · Récord ')+daily.best:islandNames[island]+' · ★ '+islandStars(island)+'/30'
+   heading.textContent=island===-3?(gemEnglish?localWord("Chest exclusives"):'Exclusivos de los cofres'):island===-2?(gemEnglish?localWord("Coco’s shop"):'Tienda de Coco'):island===-1?(gemEnglish?localWord("Daily rewards · "):'Premios diarios · ')+daily.paws+(gemEnglish?localWord(" paw prints · Best "):' huellas · Récord ')+daily.best:islandNames[island]+' · ★ '+islandStars(island)+'/30'
    $('outfits').append(heading)
   }
   const btn=document.createElement('button')
@@ -2079,7 +3040,7 @@ function wardrobe(fromDaily=false){
   btn.setAttribute('aria-pressed',String(i===wear))
   btn.textContent=name
   const tag=document.createElement('span')
-  tag.textContent=btn.disabled?(island===-3?(gemEnglish?"🔒 Chest of ":'🔒 Cofre de ')+islandNames[looks[i][4]].replace(/^Isla | Island$/g,''):island===-2?pawsText(cost)+(gemEnglish?" in shop":' en tienda'):island===-1?cost+(looks[i][4]==='best'?(gemEnglish?" consecutive days":' días seguidos'):(gemEnglish?" paw prints":' huellas')):!islandOpen(island)?'🔒 '+islandNames[island]:'★ '+cost+(gemEnglish?" on this island":' de esta isla')):i===wear?(gemEnglish?"✓ Equipped":'✓ En uso'):(gemEnglish?"Equip":'Equipar')
+  tag.textContent=btn.disabled?(island===-3?(gemEnglish?localWord("🔒 Chest of "):'🔒 Cofre de ')+islandNames[looks[i][4]].replace(/^Isla | Island$/g,''):island===-2?pawsText(cost)+(gemEnglish?localWord(" in shop"):' en tienda'):island===-1?cost+(looks[i][4]==='best'?(gemEnglish?localWord(" consecutive days"):' días seguidos'):(gemEnglish?localWord(" paw prints"):' huellas')):!islandOpen(island)?'🔒 '+islandNames[island]:'★ '+cost+(gemEnglish?localWord(" on this island"):' de esta isla')):i===wear?(gemEnglish?localWord("✓ Equipped"):'✓ En uso'):(gemEnglish?localWord("Equip"):'Equipar')
   btn.append(tag)
   btn.dataset.look=i
   btn.onclick=()=>{wear=i;saveQuest(true);dress();wardrobe();$('outfits').querySelector('[data-look="'+i+'"]').focus({preventScroll:true})}
@@ -2102,7 +3063,9 @@ const jadeBends=[[85,240],[195,259],[313,347],[386,186],[233,146],[139,221],[17,
 const routes=[[rubyStops,rubyBends],[auroraStops,auroraBends],[brasaStops,brasaBends],[jadeStops,jadeBends]]
 // El lienzo comparte las coordenadas del sendero, debajo de los botones y de Coco.
 function pawTrail(island){
- const canvas=$('pawTrail'),ctx=canvas.getContext('2d')
+ const canvas=$('pawTrail')
+ if(!canvas.width)canvas.width=800
+ const ctx=canvas.getContext('2d')
  const marks=[],dust=[]
  const print=new Path2D()
  for(const [x,y,rx,ry] of [[0,1.8,3.2,2.4],[-3.6,-1.2,1.15,1.5],[-1.3,-3.3,1.15,1.55],[1.3,-3.3,1.15,1.55],[3.6,-1.2,1.15,1.5]]){
@@ -2196,7 +3159,7 @@ function showChestPrize(island,traveller,replay=false){
  const equip=$('chestEquip')
  function refresh(){
   equip.disabled=wear===reward.look
-  equip.textContent=equip.disabled?(gemEnglish?"✓ Equipped":'✓ Equipado'):(gemEnglish?"Equip":'Equipar')
+  equip.textContent=equip.disabled?(gemEnglish?localWord("✓ Equipped"):'✓ Equipado'):(gemEnglish?localWord("Equip"):'Equipar')
  }
  equip.onclick=replay?closeChestReplay:()=>{
   if(!unlockedLook(look))return
@@ -2207,9 +3170,9 @@ function showChestPrize(island,traveller,replay=false){
  }
  if(replay){
   equip.disabled=false
-  equip.textContent=(gemEnglish?"Back to map":'Volver al mapa')
+  equip.textContent=(gemEnglish?localWord("Back to map"):'Volver al mapa')
  }else refresh()
- $('chestAmount').textContent=replay?(gemEnglish?"Already earned":'Ya conseguido'):'+'+pawsText(reward.paws)
+ $('chestAmount').textContent=replay?(gemEnglish?localWord("Already earned"):'Ya conseguido'):'+'+pawsText(reward.paws)
  $('chestName').textContent=reward.name
  $('chestModel').replaceChildren(preview)
  card.hidden=false
@@ -2295,12 +3258,12 @@ let vaultRun=null,vaultTimer
 const openedChests=()=>chestRewards.map((_,i)=>i).filter(chestWon)
 function renderVault(message=''){
  const opened=openedChests()
- $('vaultCount').textContent=opened.length+(gemEnglish?" of ":' de ')+chestRewards.length+(gemEnglish?" open":' abiertos')
- $('vaultPaws').textContent=pawsText(chestEarnings())+(gemEnglish?" earned":' ganadas')
+ $('vaultCount').textContent=opened.length+(gemEnglish?localWord(" of "):' de ')+chestRewards.length+(gemEnglish?localWord(" open"):' abiertos')
+ $('vaultPaws').textContent=pawsText(chestEarnings())+(gemEnglish?localWord(" earned"):' ganadas')
  $('vaultAll').disabled=!opened.length
  $('vaultFinal').disabled=!vaultComplete()
- $('vaultFinal').querySelector('span').textContent=vaultComplete()?(gemEnglish?"★ Outfit unlocked · Watch celebration":'★ Conjunto desbloqueado · Ver celebración'):(gemEnglish?"Open all four chests to unlock the outfit":'Abre los cuatro cofres para conseguir el conjunto')
- $('vaultHint').textContent=message||(opened.length?(gemEnglish?"Replay scenes without earning rewards again.":'Puedes repetir las escenas sin volver a recibir premios.'):(gemEnglish?"Complete an island’s 10 missions to open its chest.":'Completa las 10 misiones de una isla para abrir su cofre.'))
+ $('vaultFinal').querySelector('span').textContent=vaultComplete()?(gemEnglish?localWord("★ Outfit unlocked · Watch celebration"):'★ Conjunto desbloqueado · Ver celebración'):(gemEnglish?localWord("Open all four chests to unlock the outfit"):'Abre los cuatro cofres para conseguir el conjunto')
+ $('vaultHint').textContent=message||(opened.length?(gemEnglish?localWord("Replay scenes without earning rewards again."):'Puedes repetir las escenas sin volver a recibir premios.'):(gemEnglish?localWord("Complete an island’s 10 missions to open its chest."):'Completa las 10 misiones de una isla para abrir su cofre.'))
  $('vaultGrid').replaceChildren(...chestRewards.map((r,i)=>{
   const won=chestWon(i),btn=document.createElement('button')
   const tint=['#ff4076','#37c7ff','#ff823c','#30e6a3'][i]
@@ -2322,11 +3285,11 @@ function renderVault(message=''){
   svg.append(art)
   const title=document.createElement('strong'),detail=document.createElement('span'),status=document.createElement('b')
   title.textContent=islandNames[i]
-  detail.textContent=won?r.name:islandScores(i).filter(Boolean).length+(gemEnglish?" of 10 missions":' de 10 misiones')
-  status.textContent=won?'▶ '+pawsText(r.paws):(gemEnglish?"🔒 Locked":'🔒 Cerrado')
+  detail.textContent=won?r.name:islandScores(i).filter(Boolean).length+(gemEnglish?localWord(" of 10 missions"):' de 10 misiones')
+  status.textContent=won?'▶ '+pawsText(r.paws):(gemEnglish?localWord("🔒 Locked"):'🔒 Cerrado')
   btn.append(title,svg,detail,status)
   if(won){
-   btn.setAttribute('aria-label',(gemEnglish?"Replay ":'Reproducir ')+islandNames[i]+', '+r.name+', '+pawsText(r.paws))
+   btn.setAttribute('aria-label',(gemEnglish?localWord("Replay "):'Reproducir ')+islandNames[i]+', '+r.name+', '+pawsText(r.paws))
    btn.onclick=()=>beginVault([i],i)
   }
   return btn
@@ -2351,9 +3314,9 @@ function playVault(index){
  if(index<0)return
  vaultRun.index=index
  const island=items[index]
- $('vaultPlaying').textContent=(index+1)+(gemEnglish?" of ":' de ')+items.length+' · '+islandNames[island]
+ $('vaultPlaying').textContent=(index+1)+(gemEnglish?localWord(" of "):' de ')+items.length+' · '+islandNames[island]
  $('vaultPrev').disabled=index===0
- $('vaultNext').textContent=index===items.length-1?(items.length===4?(gemEnglish?"Celebrate":'Celebrar'):(gemEnglish?"Finish":'Finalizar')):(gemEnglish?"Next ›":'Siguiente ›')
+ $('vaultNext').textContent=index===items.length-1?(items.length===4?(gemEnglish?localWord("Celebrate"):'Celebrar'):(gemEnglish?localWord("Finish"):'Finalizar')):(gemEnglish?localWord("Next ›"):'Siguiente ›')
  drawMap(null,false,true,island)
 }
 // Start the reading delay only when the accessory animation has finished.
@@ -2387,7 +3350,7 @@ function endVault(finished=false){
  $('vaultPlayer').hidden=true
  $('vaultShelf').hidden=false
  syncMapAudio()
- renderVault(finished?(gemEnglish?"Playback complete.":'Reproducción terminada.'):'')
+ renderVault(finished?(gemEnglish?localWord("Playback complete."):'Reproducción terminada.'):'')
  const origin=source===null?$('vaultAll'):$('vaultGrid').children[source]
  origin.focus({preventScroll:true})
  if(finished&&items.length===chestRewards.length)showVaultFinal()
@@ -2424,7 +3387,7 @@ function drawMap(index,advance=false,replay=false,island=islandOf(selectedQuest)
  chestReplay.hidden=index===null||done!==10
  chestReplay.classList.toggle('playing',replay&&!vaultRun)
  chestReplay.firstElementChild.textContent=replay?'×':'▶'
- chestReplay.title=replay?(gemEnglish?"Close replay":'Cerrar repetición'):(gemEnglish?"Replay chest of ":'Volver a ver el cofre de ')+islandNames[island]
+ chestReplay.title=replay?(gemEnglish?localWord("Close replay"):'Cerrar repetición'):(gemEnglish?localWord("Replay chest of "):'Volver a ver el cofre de ')+islandNames[island]
  chestReplay.setAttribute('aria-label',chestReplay.title)
  const [stops,bends]=routes[island]
  const tracks=pawTrail(island)
@@ -2450,7 +3413,7 @@ function drawMap(index,advance=false,replay=false,island=islandOf(selectedQuest)
   btn.style.top=y/365*100+'%'
   btn.disabled=!canPlay(j)
   btn.setAttribute('aria-pressed',String(j===index))
-  btn.setAttribute('aria-label',(j+1)+'. '+q.name+(btn.disabled?(gemEnglish?" locked":' bloqueada'):' · '+stars[j]+(gemEnglish?" stars":' estrellas'))+(j-offset===done?(gemEnglish?" · Coco is here":' · Coco está aquí'):''))
+  btn.setAttribute('aria-label',(j+1)+'. '+q.name+(btn.disabled?(gemEnglish?localWord(" locked"):' bloqueada'):' · '+stars[j]+(gemEnglish?localWord(" stars"):' estrellas'))+(j-offset===done?(gemEnglish?localWord(" · Coco is here"):' · Coco está aquí'):''))
   btn.innerHTML=(j+1)+'<span>'+(btn.disabled?'🔒':starsText(stars[j]))+'</span>'
   btn.onclick=()=>showMap(j)
   $('route').append(btn)
@@ -2472,7 +3435,7 @@ function drawMap(index,advance=false,replay=false,island=islandOf(selectedQuest)
   window.cocoModel?.stride(dog,null)
   map.classList.remove('moving')
   map.classList.toggle('found',done===10)
-  if((advance||replay)&&done===10&&!reducedMotion.matches&&!document.hidden&&map.getClientRects().length&&false){
+  if((advance||replay)&&done===10&&!reducedMotion.matches&&!document.hidden&&map.getClientRects().length&&$('treasureFilm').canPlayType('video/mp4')){
    line.style.strokeDasharray=''
    const end=mapPoint(...stops[done])
    position(end.x,end.y)
@@ -2623,6 +3586,123 @@ function drawMap(index,advance=false,replay=false,island=islandOf(selectedQuest)
 }
 const islandButtons=Array.from($('islands').children)
 islandButtons.forEach((btn,j)=>btn.onclick=()=>showMap(currentStop(j)))
+// Bonus boards share the existing drop, hold, scoring and cascade engine.
+// x and y identify a known landing, in order. Only locked cells count.
+const lightPlans=[
+ {name:['Puente de Rubí','Ruby bridge'],seed:[0,1,2,5,6,7],parts:[['O',3,12]]},
+ {name:['Arco de hielo','Ice arch'],seed:[3,7],parts:[['trio',0,13],['L',4,12]]},
+ {name:['Torres de lava','Lava towers'],seed:[7],parts:[['O',0,12],['L',2,12],['O',5,12]]},
+ {name:['Pasarela de Jade','Jade walkway'],seed:[7],parts:[['O',0,12],['L',2,12],['I',0,11],['O',5,12]]}
+].map((p,i)=>{
+ const targets=[]
+ const pieces=p.parts.map(([shape,x,y])=>{
+  const cells=[]
+  shapes[shape].forEach((row,b)=>[...row].forEach((v,a)=>{
+   if(v==='1'){
+    targets.push((y+b)*8+x+a)
+    let k=(x+a+2*(13-y-b)+i)%5
+    while(cells.some(cell=>cell[2]===k))k=(k+1)%5
+    cells.push([a,b,k])
+   }
+  }))
+  const startX=Math.floor((8-shapes[shape][0].length)/2)
+  return {x:startX,y:0,startX,cells,original:cells}
+ })
+ return {...p,targets,pieces}
+})
+function lightMission(index){
+ const p=lightPlans[islandOf(index)]
+ return {index,name:earlyText(p.name[0],p.name[1]),key:'lights',label:gemEnglish?localWord('Lights'):'Luces',
+  target:p.targets.length,limit:p.parts.length+2,minScore:0,three:p.parts.length,two:p.parts.length+1}
+}
+function lightWon(i){
+ try{return localStorage.getItem('gemita.light.v1.'+i)==='1'}catch{return false}
+}
+function setupLight(i){
+ const p=lightPlans[islandOf(i)]
+ questRun.lit=[]
+ questRun.m=lightMission(i)
+ reset(i+1)
+ untilRaid=99
+ for(const x of p.seed){grid[13][x]=(x+islandOf(i))%5;owners[13][x]=++serial}
+ const opening=p.pieces.map(item=>JSON.parse(JSON.stringify(item)))
+ piece=opening.shift()
+ opening.forEach((v,j)=>queue[j]=v)
+ next=queue[0]
+ $('start').click()
+}
+function lightTile(x,y){
+ if(!questRun?.lit)return
+ const id=y*8+x
+ if(!lightPlans[islandOf(questRun.m.index)].targets.includes(id)||questRun.lit.includes(id))return
+ ctx.save();ctx.translate(x*100,y*100)
+ ctx.fillStyle='#dafbff49';ctx.strokeStyle='#fff';ctx.lineWidth=6
+ ctx.beginPath();ctx.roundRect(6,6,88,88,17);ctx.fill();ctx.stroke()
+ ctx.fillStyle='#fff';ctx.beginPath()
+ ctx.moveTo(50,19);ctx.lineTo(59,41);ctx.lineTo(81,50);ctx.lineTo(59,59)
+ ctx.lineTo(50,81);ctx.lineTo(41,59);ctx.lineTo(19,50);ctx.lineTo(41,41);ctx.fill()
+ ctx.restore()
+}
+function lockLights(){
+ const q=questRun
+ if(!q?.lit)return
+ const p=lightPlans[islandOf(q.m.index)]
+ for(const [a,b] of piece.cells){
+  const id=(piece.y+b)*8+piece.x+a
+  if(p.targets.includes(id)&&!q.lit.includes(id))q.lit.push(id)
+ }
+ q.value=q.lit.length
+}
+function lightEntry(i){
+ const island=islandOf(i)
+ $('openLights').textContent=(lightWon(island)?'✓ ':'✦ ')+(gemEnglish?localWord('Light board'):'Tablero de luces')
+}
+function previewLights(){
+ const i=selectedQuest,island=islandOf(i),p=lightPlans[island],m=lightMission(i)
+ $('lightsTitle').textContent=m.name
+ $('lightsInfo').textContent=gemEnglish?
+ localWord('Cover all ')+m.target+localWord(' white stars in ')+m.limit+localWord(' pieces. Each counts once when a piece locks, even if the row clears.'):
+ 'Cubre las '+m.target+' estrellas blancas en '+m.limit+' piezas. Cuentan al colocar la pieza, incluso si se borra la fila.'
+ $('lightsRule').textContent=gemEnglish?localWord('Optional · Your mission stars stay intact.'):'Opcional · Conservas tus estrellas de misión.'
+ $('lightsStart').textContent=gemEnglish?localWord('▶ Play board'):'▶ Jugar tablero'
+ $('lightsBack').textContent=gemEnglish?localWord('Back to map'):'Volver al mapa'
+ const c=$('lightsPlan').getContext('2d')
+ c.clearRect(0,0,800,400)
+ for(let y=10;y<=13;y++)for(let x=0;x<8;x++){
+  const mark=p.targets.includes(y*8+x)
+  c.fillStyle=mark?'#6a74ba':'#130f32'
+  c.beginPath();c.roundRect(x*100+4,(y-10)*100+4,92,92,18);c.fill()
+  if(mark){c.fillStyle='white';c.font='bold 68px sans-serif';c.textAlign='center';c.fillText('✦',x*100+50,(y-10)*100+74)}
+  if(y===13&&p.seed.includes(x))drawGem(c,x*100,300,(x+island)%5,null)
+ }
+ $('lightsDialog').showModal()
+}
+function endLights(){
+ const q=questRun,i=q.m.index,won=objectiveMet(q),island=islandOf(i)
+ missionOptions(won,false)
+ let saved=true
+ if(won)try{localStorage.setItem('gemita.light.v1.'+island,'1')}catch{saved=false}
+ discardRun()
+ clearTimeout(timer);state='over';menuPending=false;questRun=null;syncMusic()
+ $('game').hidden=true;$('home').hidden=false
+ $('journey').after($('atlas'))
+ $('outcomeTitle').textContent=won?(gemEnglish?localWord('All lit up!'):'¡Todo iluminado!'):(gemEnglish?localWord('Try again'):'Otro intento')
+ $('wonStars').textContent=won?'✦':'◇'
+ $('wonStars').setAttribute('aria-label',$('outcomeTitle').textContent)
+ $('summary').textContent=q.m.name+' · '+q.value+'/'+q.m.target+' · '+points+localWord(' pts')
+ $('prize').textContent=!saved?(gemEnglish?localWord('Could not save this badge.'):'No se pudo guardar la insignia.'):won?(gemEnglish?localWord('Island badge earned'):'Insignia de la isla conseguida'):(gemEnglish?localWord('Try holding a piece to change the order.'):'Prueba a reservar una pieza para cambiar el orden.')
+ $('nextReward').hidden=$('nextQuest').hidden=true
+ $('againQuest').textContent=gemEnglish?localWord('↻ Retry board'):'↻ Repetir tablero'
+ $('againQuest').onclick=()=>startQuest(i,true)
+ $('viewMap').textContent=gemEnglish?localWord('Back to map'):'Volver al mapa'
+ $('viewMap').onclick=()=>showMap(i)
+ showPanel('outcome')
+ if(won){chime(1,false);animateUI($('wonStars'),[{transform:'scale(.6)'},{transform:'scale(1)'}],380)}
+}
+$('openLights').onclick=previewLights
+$('lightsStart').onclick=()=>{$('lightsDialog').close();startQuest(selectedQuest,true)}
+$('lightsBack').onclick=()=>$('lightsDialog').close()
+
 function showMap(i=selectedQuest){
  if(!canPlay(i))return
  selectedQuest=i
@@ -2631,25 +3711,56 @@ function showMap(i=selectedQuest){
   btn.setAttribute('aria-pressed',String(j===island))
   btn.disabled=!islandOpen(j)
   btn.textContent=(btn.disabled?'🔒 ':'')+islandNames[j].replace(/^Isla | Island$/g,'')
-  btn.title=btn.disabled?(gemEnglish?"Complete ":'Completa ')+islandNames[j-1]+(gemEnglish?" to enter":' para entrar'):islandNames[j]
+  btn.title=btn.disabled?(gemEnglish?localWord("Complete "):'Completa ')+islandNames[j-1]+(gemEnglish?localWord(" to enter"):' para entrar'):islandNames[j]
  })
  const locked=islandNames.findIndex((_,j)=>!islandOpen(j))
- $('journey').textContent='★ '+islandStars(island)+'/30 · '+islandScores(island).filter(Boolean).length+(gemEnglish?"/10 missions":'/10 misiones')+(locked>0?' · '+islandNames[locked].replace(/^Isla | Island$/g,'')+(gemEnglish?" after ":' tras la ')+locked*10:'')+(storageOK?'':(gemEnglish?" · This session only":' · Solo esta sesión'))
+ $('journey').textContent='★ '+islandStars(island)+'/30 · '+islandScores(island).filter(Boolean).length+(gemEnglish?localWord("/10 missions"):'/10 misiones')+(locked>0?' · '+islandNames[locked].replace(/^Isla | Island$/g,'')+(gemEnglish?localWord(" after "):' tras la ')+locked*10:'')+(storageOK?'':(gemEnglish?localWord(" · This session only"):' · Solo esta sesión'))
  $('journey').after($('atlas'))
  drawMap(i)
+ lightEntry(i)
  $('missionName').textContent=(i+1)+'. '+m.name
  $('objective').textContent=m.goal
- $('limits').textContent='★ '+m.limit+' · ★★ '+m.two+' · ★★★ '+m.three+(gemEnglish?" pieces":' piezas')
- $('beginQuest').textContent=(gemEnglish?"▶ Play · ":'▶ Jugar · ')+$('difficulty').querySelector(':checked').nextElementSibling.textContent
+ $('limits').textContent='★ '+m.limit+' · ★★ '+m.two+' · ★★★ '+m.three+(gemEnglish?localWord(" pieces"):' piezas')
+ $('beginQuest').textContent=(gemEnglish?localWord("▶ Play · "):'▶ Jugar · ')+$('difficulty').querySelector(':checked').nextElementSibling.textContent
  if($('quest').hidden||$('home').hidden)showPanel('quest')
  $('route').children[i%10].focus({preventScroll:true})
 }
-async function startQuest(i){
+let leavingAtlas=false
+ async function retireAtlas(){
+  const map=$('atlas'),walker=$('traveller')
+  const panel=map.closest('#quest,#outcome')
+  if(!panel||panel.hidden||$('home').hidden)return true
+  leavingAtlas=true
+  try{
+   panel.inert=true
+   panel.style.display='none'
+   cancelAnimationFrame(walkFrame)
+   if(walker.firstElementChild)window.cocoModel?.stride(walker.firstElementChild,null)
+   walker.replaceChildren()
+   $('route').replaceChildren()
+   $('pawTrail').width=0
+   $('treasureBurst').replaceChildren()
+   $('chestModel').replaceChildren()
+   map.classList.remove('moving','cheering')
+   syncMapAudio()
+   // Submit a frame without island textures before allocating the board.
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   return !panel.hidden&&!$('home').hidden
+  }finally{
+   panel.style.removeProperty('display')
+   panel.inert=false
+   leavingAtlas=false
+  }
+ }
+async function startQuest(i,lights=false){
+ if(leavingAtlas)return
  if(!canPlay(i))return
- if(state==='paused'&&!await gemConfirm((gemEnglish?"End the paused game to start this mission?":'¿Terminar la partida en pausa para empezar esta misión?')))return
+ if(state==='paused'&&!await gemConfirm((gemEnglish?localWord("End the paused game to start this mission?"):'¿Terminar la partida en pausa para empezar esta misión?')))return
  closeChestReplay()
+ if(!await retireAtlas())return
  selectedQuest=i
  questRun={balance:2,m:missions[i],used:0,value:0,types:new Set(),powerIndex:0,removed:0,powerCounts:[0,0,0]}
+ if(lights)return setupLight(i)
  reset(i+1)
  if([3,12,23,33].includes(i))untilRaid=5
  if(i===15||i===34){queue[0].cells[0][3]=powers[0];questRun.powerIndex=1;untilSpecial=4}
@@ -2723,8 +3834,19 @@ const starsFor=(m,cost)=>cost<=m.three?3:cost<=m.two?2:1
 function objectiveMet({m,value}){
  return value>=m.target&&points>=m.minScore
 }
+// Unload only at the end of playback. A paused or scrubbed replay keeps its decoder.
+function releaseMovie(video){
+ video.pause()
+ if(!video.hasAttribute('src'))return
+ video.dataset.asset=video.getAttribute('src')
+ video.removeAttribute('src')
+ video.load()
+}
+function prepareMovie(video){
+ if(!video.hasAttribute('src')&&video.dataset.asset)video.src=video.dataset.asset
+}
 function playCelebration(modal,film,skip,done,sounds){
- if(reducedMotion.matches||document.hidden||!modal.showModal||!false)return done()
+ if(reducedMotion.matches||document.hidden||!modal.showModal||!film.canPlayType('video/mp4'))return done()
  let finished=false,bus
  const deadline=setTimeout(finish,8500)
  function finish(event){
@@ -2732,7 +3854,7 @@ function playCelebration(modal,film,skip,done,sounds){
   finished=true
   clearTimeout(deadline)
   film.onended=film.onerror=film.onplaying=modal.oncancel=skip.onclick=null
-  film.pause()
+  releaseMovie(film)
   bus?.disconnect()
   if(modal.open)modal.close()
   if(event!==false)done()
@@ -2745,6 +3867,7 @@ function playCelebration(modal,film,skip,done,sounds){
   bus.connect(volume)
   sounds(bus)
  }
+ prepareMovie(film)
  modal.showModal()
  film.currentTime=0
  film.play().catch(finish)
@@ -2757,13 +3880,20 @@ function celebrateMission(done){
  })
 }
 function endQuest(){
+ if(questRun.lit)return endLights()
+ $('againQuest').textContent=gemEnglish?localWord('↻ Retry mission'):'↻ Repetir misión'
+ $('againQuest').onclick=()=>startQuest(selectedQuest)
  const {m,used,value}=questRun
  selectedQuest=m.index
  const won=objectiveMet(questRun)
  const earned=won?starsFor(m,used):0
+ missionOptions(won,used>=m.limit)
+ const guided=questRun.helper!=null
+ record5(questRun.helper==null?'adventure':'assisted',earned)
  const advance=won&&!stars[m.index]
  const previousLooks=looks.map(unlockedLook)
  stars[m.index]=Math.max(earned,stars[m.index])
+ companionDirty=true
  saveQuest()
  discardRun()
  const prizes=looks.filter((look,j)=>!previousLooks[j]&&unlockedLook(look)).map(item=>item[1])
@@ -2771,30 +3901,30 @@ function endQuest(){
  questRun=null
  syncMusic()
  $('game').hidden=true;$('home').hidden=false
- $('outcomeTitle').textContent=won?(m.index===39?(gemEnglish?"Jade conquered!":'¡Jade conquistada!'):m.index===29?(gemEnglish?"Ember treasure found!":'¡Tesoro de Brasa recuperado!'):m.index===19?(gemEnglish?"Aurora conquered!":'¡Aurora conquistada!'):m.index===9?(gemEnglish?"Treasure found!":'¡Tesoro recuperado!'):(gemEnglish?"Mission complete!":'¡Misión superada!')):(gemEnglish?"Almost there!":'¡Casi lo tienes!')
+ $('outcomeTitle').textContent=won?(m.index===39?(gemEnglish?localWord("Jade conquered!"):'¡Jade conquistada!'):m.index===29?(gemEnglish?localWord("Ember treasure found!"):'¡Tesoro de Brasa recuperado!'):m.index===19?(gemEnglish?localWord("Aurora conquered!"):'¡Aurora conquistada!'):m.index===9?(gemEnglish?localWord("Treasure found!"):'¡Tesoro recuperado!'):(gemEnglish?localWord("Mission complete!"):'¡Misión superada!')):(gemEnglish?localWord("Almost there!"):'¡Casi lo tienes!')
  $('wonStars').textContent=starsText(earned)
- $('wonStars').setAttribute('aria-label',earned+(gemEnglish?" of 3 stars":' de 3 estrellas'))
- $('summary').textContent=m.name+' · '+points+' pts\n'+m.label+' '+value+'/'+m.target+' · '+used+(gemEnglish?" of ":' de ')+m.limit+(gemEnglish?" pieces":' piezas')
- $('prize').textContent=(prizes.length?(gemEnglish?"New accessory! ":'¡Nuevo accesorio! ')+prizes.join(', '):won?(gemEnglish?"Best result ":'Mejor resultado ')+starsText(stars[m.index])+' · ★ '+totalStars()+'/'+missions.length*3:m.goal)+(storageOK?'':(gemEnglish?" · This session only":' · Solo en esta sesión'))
+ $('wonStars').setAttribute('aria-label',earned+(gemEnglish?localWord(" of 3 stars"):' de 3 estrellas'))
+ $('summary').textContent=(guided?earlyText('Asistida · ','Assisted · '):'')+m.name+' · '+points+' pts\n'+m.label+' '+value+'/'+m.target+' · '+used+(gemEnglish?localWord(" of "):' de ')+m.limit+(gemEnglish?localWord(" pieces"):' piezas')
+ $('prize').textContent=(prizes.length?(gemEnglish?localWord("New accessory! "):'¡Nuevo accesorio! ')+prizes.join(', '):won?(gemEnglish?localWord("Best result "):'Mejor resultado ')+starsText(stars[m.index])+' · ★ '+totalStars()+'/'+missions.length*3:m.goal)+(storageOK?'':(gemEnglish?localWord(" · This session only"):' · Solo en esta sesión'))
  if(advance&&m.index%10===9)$('prize').textContent='+'+pawsText(chestRewards[islandOf(m.index)].paws)+' · '+$('prize').textContent
  const destination=m.index%10===9?islandNames[islandOf(m.index)+1]:null
- if(advance&&destination)$('prize').textContent=(gemEnglish?'':'¡')+destination+(gemEnglish?" unlocked! ":' desbloqueada! ')+$('prize').textContent
+ if(advance&&destination)$('prize').textContent=(gemEnglish?'':'¡')+destination+(gemEnglish?localWord(" unlocked! "):' desbloqueada! ')+$('prize').textContent
  const island=islandOf(m.index),collected=islandStars(island)
  const gift=looks.find(([cost,,,zone=0])=>zone===island&&cost>collected)
  const tips=[]
  if(won&&stars[m.index]<3){
   const best=stars[m.index]
-  tips.push((gemEnglish?"For ":'Para ')+(best+1)+(gemEnglish?" stars, use ":' estrellas, usa ')+(best===1?m.two:m.three)+(gemEnglish?" pieces or fewer.":' piezas o menos.'))
+  tips.push((gemEnglish?localWord("For "):'Para ')+(best+1)+(gemEnglish?localWord(" stars, use "):' estrellas, usa ')+(best===1?m.two:m.three)+(gemEnglish?localWord(" pieces or fewer."):' piezas o menos.'))
  }
  if(gift){
   const missing=gift[0]-collected
-  tips.push(gift[1]+' · '+(missing===1?(gemEnglish?"1 more star needed":'falta 1 estrella'):(gemEnglish?"need ":'faltan ')+missing+(gemEnglish?" stars":' estrellas'))+(gemEnglish?" on ":' en ')+islandNames[island]+'.')
+  tips.push(gift[1]+' · '+(missing===1?(gemEnglish?localWord("1 more star needed"):'falta 1 estrella'):(gemEnglish?localWord("need "):'faltan ')+missing+(gemEnglish?localWord(" stars"):' estrellas'))+(gemEnglish?localWord(" on "):' en ')+islandNames[island]+'.')
  }
  $('nextReward').textContent=tips.join(' ')
  $('nextReward').hidden=!tips.length
  $('nextQuest').hidden=!won||m.index===missions.length-1
- $('nextQuest').textContent=destination?(gemEnglish?"Explore ":'Explorar ')+destination+' →':(gemEnglish?"Next mission →":'Siguiente misión →')
- $('viewMap').textContent=prizes.length?(gemEnglish?"View accessories":'Ver accesorios'):(gemEnglish?"Missions & accessories":'Misiones y accesorios')
+ $('nextQuest').textContent=destination?(gemEnglish?localWord("Explore "):'Explorar ')+destination+' →':(gemEnglish?localWord("Next mission →"):'Siguiente misión →')
+ $('viewMap').textContent=prizes.length?(gemEnglish?localWord("View accessories"):'Ver accesorios'):(gemEnglish?localWord("Missions & accessories"):'Misiones y accesorios')
  $('viewMap').onclick=()=>prizes.length?wardrobe():showMap(advance?Math.min(m.index+1,missions.length-1):m.index)
  if(advance)$('wonStars').after($('atlas'))
  else $('journey').after($('atlas'))
@@ -2807,7 +3937,7 @@ function endQuest(){
  })
 }
 $('quitQuest').onclick=async()=>{
- if(!await gemConfirm((gemEnglish?"End this run? Your high scores and stars will be kept.":'¿Terminar el intento actual? Se conservarán tus récords y estrellas.')))return
+ if(!await gemConfirm((gemEnglish?localWord("End this run? Your high scores and stars will be kept."):'¿Terminar el intento actual? Se conservarán tus récords y estrellas.')))return
  discardRun()
  questRun=null
  reset()
@@ -2826,7 +3956,7 @@ $('starCount').textContent='★ '+totalStars()+'/'+missions.length*3
 dress()
 
 let dogTimer,dogLine='',barkIndex=0,piecesSeen=0
-const wishes=[(gemEnglish?"I want those gems!":'¡Quiero esas gemas!'),(gemEnglish?"That one’s mine!":'¡Esa es para mí!'),(gemEnglish?"Can I have one?":'¿Me das una?'),(gemEnglish?"Let’s grab the loot!":'¡A por el botín!')]
+const wishes=[(gemEnglish?localWord("I want those gems!"):'¡Quiero esas gemas!'),(gemEnglish?localWord("That one’s mine!"):'¡Esa es para mí!'),(gemEnglish?localWord("Can I have one?"):'¿Me das una?'),(gemEnglish?localWord("Let’s grab the loot!"):'¡A por el botín!')]
 function lickLips(dog){
  if(reducedMotion.matches)return
  dog.classList.remove('hungry')
@@ -2840,9 +3970,9 @@ for(const dog of [homeDog,gameDog]){
 }
 function dogHint(){
  const power=piece?.cells.find(cell=>cell[3])?.[3]||next.cells.find(cell=>cell[3])?.[3]
- const tip=piece?.cells.some(cell=>cell[2]===STONE)?(gemEnglish?"Stone · Fill its row twice to break it.":'Piedra · Completa su fila dos veces para romperla.'):powerHints[power]
+ const tip=piece?.cells.some(cell=>cell[2]===STONE)?(gemEnglish?localWord("Stone · Fill its row twice to break it."):'Piedra · Completa su fila dos veces para romperla.'):powerHints[power]
  $('buddy').classList.toggle('tip',!!tip)
- $('hint').textContent=tip||dogLine||wishes[0]
+ $('hint').textContent=holdAdvice()||tip||dogLine||coachTip()||wishes[0]
 }
 let nextJoySpin=false
 // El giro se dibuja en el plano del suelo. Las vistas se comparten entre todas las Cocos.
@@ -3082,6 +4212,7 @@ function cheer(line){
  for(const dog of [homeDog,gameDog]){
   dog.classList.add('happy')
   if(dog.getClientRects().length){
+   if(calmEffects())continue
    if(dog===gameDog)animateUI(dog,[{transform:'translateY(0)'},{transform:'translateY(-10%) rotate(5deg)'},{transform:'none'}],460)
    else cocoTrick(dog,nextJoySpin,0)
   }
@@ -3109,6 +4240,7 @@ document.addEventListener('pointermove',e=>{
  homeDog.style.setProperty('--lookY',4*Math.sin(angle)+'px')
 })
 function draw(from){
+ powerHint()
  if(state!=='running'||press&&piece!==press.piece||drag&&piece!==drag.piece)releaseControls()
  if(piece&&(state==='running'||state==='paused'))checkpoint()
  document.body.classList.toggle('resting',state==='paused'&&$('home').hidden)
@@ -3121,7 +4253,7 @@ function draw(from){
    motionFrame=t<1?requestAnimationFrame(move):null
   }
   motionFrame=requestAnimationFrame(move)
- }else{motionFrame=null;drawBoard()}
+ }else{motionFrame=null;if(state!=='ready'||!$('game').hidden)drawBoard()}
  syncPowerAnimation()
  if(piece&&!reducedMotion.matches){
   gameDog.style.setProperty('--lookY',(piece.y-9)*.47+'px')
@@ -3142,54 +4274,62 @@ function draw(from){
  if(Number($('score').textContent)<points)animateUI($('score'),[{transform:'scale(1)'},{transform:'scale(1.18)',color:'#ff2677'},{transform:'scale(1)'}],310)
  drawPreview()
  dogHint()
- $('score').textContent=points;$('level').textContent=(gemEnglish?"Level ":'Nivel ')+level()
+ $('score').textContent=points;$('level').textContent=(gemEnglish?localWord("Level "):'Nivel ')+level()
  const earned=points%levelSize
  $('progress').max=levelSize
  $('progress').value=earned
  $('remaining').removeAttribute('aria-label')
- $('remaining').textContent=(gemEnglish?"Needed: ":'Faltan ')+(levelSize-earned)+' pts'
+ $('remaining').textContent=(gemEnglish?localWord("Needed: "):'Faltan ')+(levelSize-earned)+localWord(' pts')
  $('recordLine').hidden=!!questRun
  $('moves').hidden=!questRun
  if(questRun){
   const {m,used,value}=questRun
-  $('level').textContent=(gemEnglish?"Mission ":'Misión ')+(m.index+1)
+  $('level').textContent=(gemEnglish?localWord("Mission "):'Misión ')+(m.index+1)
   $('progress').max=m.target
   $('progress').value=m.key==='points'?points:value
   $('remaining').textContent=m.label+' '+$('progress').value+'/'+m.target
   if(m.minScore){
    const left=Math.max(0,m.minScore-points)
-   $('remaining').textContent=m.label+' '+Math.min(value,m.target)+'/'+m.target+' · '+(left?left+(gemEnglish?" more pts":' pts más'):(gemEnglish?"Score ✓":'Puntos ✓'))
+   $('remaining').textContent=m.label+' '+Math.min(value,m.target)+'/'+m.target+' · '+(left?left+(gemEnglish?localWord(" more pts"):' pts más'):(gemEnglish?localWord("Score ✓"):'Puntos ✓'))
    $('progress').max=100
    $('progress').value=50*(Math.min(1,value/m.target)+Math.min(1,points/m.minScore))
   }
   if(m.key==='ritual'){
    const counts=questRun.powerCounts
    $('remaining').textContent=['✚','✴','◎'].map((icon,j)=>icon+' '+counts[j]+'/2').join('  ')
-   $('remaining').setAttribute('aria-label',[(gemEnglish?"Cross":'Cruz'),(gemEnglish?"Blast":'Explosión'),'Color'].map((name,j)=>name+' '+counts[j]+(gemEnglish?" of 2":' de 2')).join(', '))
+   $('remaining').setAttribute('aria-label',[(gemEnglish?localWord("Cross"):'Cruz'),(gemEnglish?localWord("Blast"):'Explosión'),'Color'].map((name,j)=>name+' '+counts[j]+(gemEnglish?localWord(" of 2"):' de 2')).join(', '))
   }
   if(m.key==='palette'){
-   const names=[(gemEnglish?"pink":'rosa'),(gemEnglish?"blue":'azul'),(gemEnglish?"orange":'naranja'),(gemEnglish?"green":'verde'),(gemEnglish?"purple":'violeta')]
+   const names=[(gemEnglish?localWord("pink"):'rosa'),(gemEnglish?localWord("blue"):'azul'),(gemEnglish?localWord("orange"):'naranja'),(gemEnglish?localWord("green"):'verde'),(gemEnglish?localWord("purple"):'violeta')]
    const markers=document.createElement('span')
    markers.className='paletteProgress'
    colors.forEach((color,k)=>{
     const dot=document.createElement('span'),done=questRun.types.has(k)
     dot.style.backgroundColor=color
     dot.textContent=done?'✓':''
-    dot.title=names[k]+(done?(gemEnglish?" earned":' conseguido'):(gemEnglish?" pending":' pendiente'))
+    dot.title=names[k]+(done?(gemEnglish?localWord(" earned"):' conseguido'):(gemEnglish?" pending":' pendiente'))
     dot.setAttribute('role','img')
     dot.setAttribute('aria-label',dot.title)
     markers.append(dot)
    })
    $('remaining').append(markers)
   }
+  if(questRun.lit)$('level').textContent=gemEnglish?localWord('Light board'):'Luces'
   const cost=used+(piece?1:0)
-  $('moves').textContent=(gemEnglish?"Pieces ":'Piezas ')+used+'/'+m.limit+' · '+'★'.repeat(starsFor(m,cost))
+  $('moves').textContent=(gemEnglish?localWord("Pieces "):'Piezas ')+used+'/'+m.limit+(questRun.lit?'':' · '+'★'.repeat(starsFor(m,cost)))
  }
- $('play').textContent={ready:(gemEnglish?"▶ Play":'▶ Jugar'),running:(gemEnglish?"Ⅱ Pause":'Ⅱ Pausa'),paused:(gemEnglish?"▶ Resume":'▶ Seguir'),over:(gemEnglish?"↻ Retry":'↻ Otra vez'),clearing:(gemEnglish?"Combo!":'¡Combo!')}[state]
- $('msg').textContent=state==='paused'?(gemEnglish?"Pause":'Pausa'):state==='over'?(gemEnglish?"Game over\n":'Fin de partida\n')+points+(gemEnglish?" points":' puntos'):''
+ $('play').textContent={ready:(gemEnglish?localWord("▶ Play"):'▶ Jugar'),running:(gemEnglish?localWord("Ⅱ Pause"):'Ⅱ Pausa'),paused:(gemEnglish?localWord("▶ Resume"):'▶ Seguir'),over:(gemEnglish?localWord("↻ Retry"):'↻ Otra vez'),clearing:(gemEnglish?localWord("Combo!"):'¡Combo!')}[state]
+ $('msg').textContent=state==='paused'?(gemEnglish?localWord("Pause"):'Pausa'):state==='over'?(gemEnglish?localWord("Game over\n"):'Fin de partida\n')+points+(gemEnglish?localWord(" points"):' puntos'):''
 }
 const previewRatios=new Map()
+const miniCache=new Map()
 function drawMini(id,item,animated=false){
+ if(!animated){
+  const node=$(id), width=node.clientWidth,height=node.clientHeight
+  const old=miniCache.get(id)
+  if(old&&old.item===item&&width===old.width&&height===old.height&&old.skin===inventory.gem)return
+  miniCache.set(id,{item,width,height,skin:inventory.gem})
+ }
  const canvas=$(id),c=canvas.getContext('2d')
  c.clearRect(0,0,canvas.width,canvas.height)
  if(!item)return
@@ -3207,9 +4347,11 @@ function drawMini(id,item,animated=false){
  c.restore()
 }
 function drawPreview(){
+ if($('game').hidden)return
+ previewLabels()
  $('heldPiece').hidden=!held
  $('hold').disabled=state!=='running'||holdUsed||!fits((held||next).x,0,(held||next).cells)
- $('holdHint').textContent=holdUsed?(gemEnglish?"Active":'En uso'):held?(gemEnglish?"Swap":'Cambiar'):(gemEnglish?"Hold":'Guardar')
+ $('holdHint').textContent=holdUsed?(gemEnglish?localWord("Active"):'En uso'):held?(gemEnglish?localWord("Swap"):'Cambiar'):(gemEnglish?localWord("Hold"):'Guardar')
  drawMini('heldPiece',held)
  drawMini('next',queue[0])
  drawMini('second',queue[1])
@@ -3245,17 +4387,22 @@ function schedule(){
   :questRun&&level()>30?154-(level()-31)
   :questRun&&level()>20?182-3*(level()-21)
   :questRun&&level()>10?260-8*(level()-11):Math.max(180,850-65*(level()-1))
- const delay=fits(piece.x,piece.y+1)?Math.round(base*fallIntervals[difficulty]/850):300
+ const delay=fits(piece.x,piece.y+1)?Math.round(base*fallIntervals[difficulty]/850*introPace()):300
  timer=setTimeout(down,delay)
 }
-let audio,volume,muted=false,musicOff=false,musicBus,beatTimer,step=0,nextBeat
+const rubyMix={music:26,effects:80}
+ for(const key of Object.keys(rubyMix))try{
+  const v=localStorage.getItem('gemitas.mix.'+key)
+  if(v!==null&&Number.isInteger(+v)&&+v>=0&&+v<=100)rubyMix[key]=+v
+ }catch{}
+ let audio,volume,muted=false,musicOff=false,musicBus,beatTimer,step=0,nextBeat
 try{muted=localStorage.gemitaMuted==='1';musicOff=localStorage.gemitaMusicOff==='1'}catch{}
 function updateSound(){
  const button=$('sound')
- button.textContent=muted?(gemEnglish?"🔇 All":'🔇 Todo'):(gemEnglish?"🔊 All":'🔊 Todo')
- button.title=muted?(gemEnglish?"Enable sound":'Activar sonido'):(gemEnglish?"Mute all":'Silenciar todo')
+ button.textContent=muted?(gemEnglish?localWord("🔇 All"):'🔇 Todo'):(gemEnglish?localWord("🔊 All"):'🔊 Todo')
+ button.title=muted?(gemEnglish?localWord("Enable sound"):'Activar sonido'):(gemEnglish?localWord("Mute all"):'Silenciar todo')
  button.setAttribute('aria-pressed',String(!muted))
- if(volume)volume.gain.setTargetAtTime(muted?0:.32,audio.currentTime,.01)
+ if(volume)volume.gain.setTargetAtTime(muted?0:.32*rubyMix.effects/100,audio.currentTime,.01)
 }
 function enableAudio(forPreview=false){
  if(gemSession.blocked)return;
@@ -3264,7 +4411,7 @@ function enableAudio(forPreview=false){
   if(!audio){
    audio=new AudioContext()
    volume=audio.createGain()
-   volume.gain.value=muted?0:.32
+   volume.gain.value=muted?0:.32*rubyMix.effects/100
    volume.connect(gemSession.destination(audio))
   }
   if(audio.state==='suspended')audio.resume().catch(()=>{})
@@ -3347,9 +4494,19 @@ const themes=[
   [84,0,79,75,79,84,87,0],[89,84,80,0,77,80,84,0],[87,0,84,80,75,0,80,84],[83,86,0,91,0,86,83,79]]}
 ]
 let theme=themes[0]
-const names=[(gemEnglish?"Candy world":'Mundo de caramelo'),(gemEnglish?"Under the sea":'Fondo marino'),(gemEnglish?"Sunset":'Atardecer'),(gemEnglish?"City lights":'Ciudad nocturna'),(gemEnglish?"Frozen peaks":'Montañas heladas'),(gemEnglish?"Enchanted forest":'Bosque encantado'),(gemEnglish?"Balloons in the sky":'Globos en el cielo'),(gemEnglish?"Pyramid desert":'Desierto de las pirámides'),(gemEnglish?"Neon universe":'Universo neón'),(gemEnglish?"Outer space":'Espacio exterior')]
+const names=[(gemEnglish?localWord("Candy world"):'Mundo de caramelo'),(gemEnglish?localWord("Under the sea"):'Fondo marino'),(gemEnglish?localWord("Sunset"):'Atardecer'),(gemEnglish?localWord("City lights"):'Ciudad nocturna'),(gemEnglish?localWord("Frozen peaks"):'Montañas heladas'),(gemEnglish?localWord("Enchanted forest"):'Bosque encantado'),(gemEnglish?localWord("Balloons in the sky"):'Globos en el cielo'),(gemEnglish?localWord("Pyramid desert"):'Desierto de las pirámides'),(gemEnglish?localWord("Neon universe"):'Universo neón'),(gemEnglish?localWord("Outer space"):'Espacio exterior')]
 let previewIndex=0,listening=false,gameStep=0
 function showScene(sceneId){
+ const target=$(sceneId)
+ clearTimeout(retireScene.get(target))
+ fillScene(target)
+ for(const svg of document.querySelectorAll('body>svg.living')){
+  if(svg===target||!sceneryMarkup.has(svg.id))continue
+  clearTimeout(retireScene.get(svg))
+  retireScene.set(svg,setTimeout(()=>{
+   if(!svg.classList.contains('living'))svg.replaceChildren()
+  },620))
+ }
  for(const scene of document.querySelectorAll('.scene'))scene.classList.toggle('active',scene.id===sceneId)
  for(const scene of document.querySelectorAll('body>svg'))scene.classList.toggle('living',scene.id===sceneId)
 }
@@ -3391,12 +4548,12 @@ function playBeat(){
 }
 function syncMusic(){
  $('music').setAttribute('aria-pressed',String(!musicOff))
- $('music').title=musicOff?(gemEnglish?"Enable music":'Activar música'):(gemEnglish?"Mute music":'Silenciar música')
+ $('music').title=musicOff?(gemEnglish?localWord("Enable music"):'Activar música'):(gemEnglish?localWord("Mute music"):'Silenciar música')
  const active=volume&&!$('victory').open&&!document.hidden&&(listening||(!muted&&!musicOff&&['running','clearing'].includes(state)))
  if(active&&!musicBus){
   musicBus=audio.createGain()
-  musicBus.gain.value=listening?.42*.32:.42
-  musicBus.connect(listening?gemSession.destination(audio):volume)
+  musicBus.gain.value=.42*.32*rubyMix.music/100
+  musicBus.connect(gemSession.destination(audio))
   nextBeat=audio.currentTime+.02
   playBeat()
   beatTimer=setInterval(playBeat,50)
@@ -3428,7 +4585,7 @@ $('sound').onclick=()=>{
  if(!muted){enableAudio();chime(0,true)}
  syncMusic()
 }
-const activationNames={cross:(gemEnglish?"Cross beam!":'¡Rayo en cruz!'),burst:(gemEnglish?"Blast!":'¡Explosión!'),color:(gemEnglish?"Color sweep!":'¡Barrido de color!')}
+const activationNames={cross:(gemEnglish?localWord("Cross beam!"):'¡Rayo en cruz!'),burst:(gemEnglish?localWord("Blast!"):'¡Explosión!'),color:(gemEnglish?localWord("Color sweep!"):'¡Barrido de color!')}
 function playPowers(types){
  if(muted||effectsOff||!volume)return
  const start=audio.currentTime
@@ -3707,16 +4864,74 @@ const comboStyles=[
  {color:'#ffdc52',wave:'square',notes:[79,83,86,91],beat:.07},
  {color:'#fff7c0',wave:'triangle',notes:[72,76,79,84,88,91],beat:.055}
 ]
-function startCombo(duration,hasPower){
+let comboCalm=false,comboHaptic=false
+try{
+ comboCalm=localStorage.getItem('gemita.calm.v1')==='1'
+ comboHaptic=localStorage.getItem('gemita.haptic.v1')==='1'
+}catch{}
+const calmEffects=()=>reducedMotion.matches||comboCalm
+function comboSettings(){
+ const reduced=$('calmCombo'),touch=$('touchCombo')
+ reduced.disabled=reducedMotion.matches
+ touch.disabled=calmEffects()
+ touch.hidden=!window.DavilaAds&&!navigator.vibrate
+ for(const [button,on,label] of [[reduced,calmEffects(),gemEnglish?localWord('Reduce effects'):'Reducir efectos'],[touch,comboHaptic&&!calmEffects(),gemEnglish?localWord('Combo vibration'):'Vibración de combos']]){
+  button.textContent=label+' · '+(on?(gemEnglish?localWord('On'):'Sí'):(gemEnglish?localWord('Off'):'No'))
+  button.setAttribute('aria-pressed',String(on))
+ }
+}
+function setComboPref(kind){
+ const calm=kind==='calm'
+ if(calm)comboCalm=!comboCalm
+ else comboHaptic=!comboHaptic
+ try{localStorage.setItem('gemita.'+kind+'.v1',(calm?comboCalm:comboHaptic)?'1':'0')}
+ catch{$('fxSave').hidden=false;$('fxSave').textContent=gemEnglish?localWord('Session only'):'Solo esta sesión'}
+ comboSettings()
+}
+$('calmCombo').onclick=()=>setComboPref('calm')
+$('touchCombo').onclick=()=>setComboPref('haptic')
+reducedMotion.addEventListener('change',comboSettings)
+function comboPulse(){
+ if(!comboHaptic||document.hidden||calmEffects())return
+ if(window.DavilaAds)window.DavilaAds.postMessage('combo-tick')
+ else navigator.vibrate?.(Math.min(30,8+chain*3))
+}
+// Existing canvas and clock only. The same chain always uses the same trails.
+function comboTrails(cells,rows,t,accent,light){
+ if(calmEffects())return
+ const energy=Math.min(5,chain)
+ const count=light?6:Math.min(24,4+energy*4)
+ const fade=Math.sin(Math.PI*t)
+ const tone=['#ff83be','#90eaff','#ffd082','#81ffe0'][Math.floor((level()-1)/10)%4]||accent
+ ctx.save()
+ ctx.globalAlpha=fade*.72
+ for(const y of rows){
+  ctx.strokeStyle=tone;ctx.lineWidth=6*(1-t)+2
+  ctx.beginPath();ctx.ellipse(400,y*100+50,30+t*525,12+t*70,0,0,Math.PI*2);ctx.stroke()
+ }
+ for(let i=0;i<count;i++){
+  const origin=cells[(i*7+Math.floor(i/7))%cells.length],angle=i*2.4+chain*.7
+  const radius=(45+energy*21)*(1-(1-t)**2)
+  const x=origin.x+Math.cos(angle)*radius,y=origin.y+Math.sin(angle)*radius-55*t
+  const size=(5+i%4*2)*fade
+  ctx.fillStyle=i%3===0?'#fffbd9':i%2?tone:accent
+  ctx.beginPath();ctx.moveTo(x,y-1.6*size);ctx.lineTo(x+size,y)
+  ctx.lineTo(x,y+1.6*size);ctx.lineTo(x-size,y);ctx.fill()
+ }
+ ctx.restore()
+}
+
+function startCombo(duration,hasPower,earned){
+ comboPulse()
  const style=comboStyles[Math.min(chain-2,3)]
  const accent=chain>5?'hsl('+((chain*67)%360)+' 100% 74%)':style.color
  const badge=$('combo'),number=document.createElement('b')
  number.textContent='×'+chain
  badge.style.setProperty('--accent',accent)
  const label=document.createElement('span')
- label.textContent='COMBO'
+ label.textContent='COMBO · +'+earned+localWord(' pts')
  badge.replaceChildren(label,number)
- animateUI(badge,[
+ if(!calmEffects())animateUI(badge,[
   {transform:'scale(.55) rotate(-8deg)',opacity:0},
   {transform:'scale(1.13) rotate(3deg)',opacity:1,offset:.21},
   {transform:'scale(1)',opacity:1,offset:.72},
@@ -3780,22 +4995,26 @@ function drawCombo(t,accent){
 }
 // Las eliminaciones se resuelven en serie. Reutilizar la captura entre cadenas.
 let clearSnapshot
-function celebrate(hits,rows,blasts,done,rewards=[],fusions=[]){
+function celebrate(hits,rows,blasts,done,rewards=[],fusions=[],earned=0){
  if(!clearSnapshot){
   clearSnapshot=document.createElement('canvas')
-  clearSnapshot.width=800;clearSnapshot.height=1400
+  clearSnapshot.width=800;clearSnapshot.height=0
  }
  const still=clearSnapshot
  const cells=Array.from(hits,id=>{
   const x=id%8,y=Math.floor(id/8)
   return {x:x*100+50,y:y*100+50,kind:grid[y][x],power:specials[y][x],color:colors[grid[y][x]]||'#a7a9bd',delay:rows.includes(y)?x*.032:0}
  })
- const reduced=reducedMotion.matches
+ const reduced=calmEffects()
  const start=performance.now(),duration=reduced?350:fusions[0]?.super?1300:fusions.length?940:blasts.length?760:chain>1?680:560
  const toast=$('msg')
  toast.style.setProperty('--fxTime',duration+'ms')
  toast.style.setProperty('--fxTone',fusions[0]?.tone||({cross:'#74faff',burst:'#ffba51',color:'#ff9cfc'})[blasts[0]?.power]||'#ffe38b')
- const accent=chain>1?startCombo(duration,blasts.length>0):null
+ const accent=chain>1?startCombo(duration,blasts.length>0,earned):null
+ if(accent){
+  const suffix='+'+earned
+  if(toast.textContent.endsWith(suffix))toast.textContent=toast.textContent.slice(0,-suffix.length).trim()
+ }
  // Los destellos locales no salen de esta franja. Los poderes sí pueden cruzar el tablero.
  // Un barrido por color basta aunque coincidan varias gemas especiales.
  const swept=new Set(),paired=new Set(fusions.flatMap(f=>f.members))
@@ -3812,9 +5031,10 @@ function celebrate(hits,rows,blasts,done,rewards=[],fusions=[]){
  const top=wide?0:Math.max(0,Math.min(...cells.map(c=>c.y))-150)
  const bottom=wide?1400:Math.min(1400,Math.max(...cells.map(c=>c.y))+150)
  const height=bottom-top
- still.getContext('2d').drawImage(ctx.canvas,0,top,800,height,0,top,800,height)
+ if(still.height<height)still.height=Math.min(1400,Math.ceil(height/200)*200)
+ still.getContext('2d').drawImage(ctx.canvas,0,top,800,height,0,0,800,height)
  let lastPaint=0,light=cells.length>24
- toast.classList.add('reward')
+ if(toast.textContent)toast.classList.add('reward')
  if(!reduced)animateUI($('scoreCard'),[{boxShadow:'0 0 0 2px #ffda7c,0 0 20px #ffcf5977'},{boxShadow:'0 0 0 3px #ffd55c00,0 0 0 #ffda7500'}],duration)
  function frame(now){
   const t=Math.max(0,(now-start)/duration)
@@ -3829,7 +5049,7 @@ function celebrate(hits,rows,blasts,done,rewards=[],fusions=[]){
   if(reduced&&lastPaint){requestAnimationFrame(frame);return}
   if(lastPaint&&now-lastPaint>26)light=true
   lastPaint=now
-  ctx.drawImage(still,0,top,800,height,0,top,800,height)
+  ctx.drawImage(still,0,0,800,height,0,top,800,height)
   clearJewels(cells,t,light,reduced)
   if(!reduced)for(const y of rows)sweepRow(y,t)
   if(!reduced){
@@ -3837,6 +5057,7 @@ function celebrate(hits,rows,blasts,done,rewards=[],fusions=[]){
    for(const fusion of fusions)drawFusion(fusion,t,light||fusions.length>1)
   }
   if(accent&&!reduced)drawCombo(t,accent)
+   if(!reduced&&(accent||rows.length))comboTrails(cells,rows,t,accent||'#ffdc86',light)
   if(!reduced&&t>.55)for(const {x,y,kind,power} of rewards){
    const p=(t-.55)/.45,scale=1-(1-p)**3+.16*Math.sin(Math.PI*p)
    ctx.save()
@@ -3947,7 +5168,7 @@ function jungleCalls(){
   env.gain.linearRampToValueAtTime(gain,t+.022)
   env.gain.exponentialRampToValueAtTime(.0001,t+length)
   tone.connect(env).connect(out)
-  if(offset===phrases.at(-1)[0])tone.onended=()=>out.disconnect()
+  if(offset===phrases[phrases.length-1][0])tone.onended=()=>out.disconnect()
   tone.start(t);tone.stop(t+length)
  }
  jungleTimer=setTimeout(jungleCalls,1900+Math.random()*3400)
@@ -4098,14 +5319,15 @@ function stealGem(){
  untilRaid=questRun?.m.key==='caught'?6:raidGap()
  state='clearing'
  draw()
- $('play').textContent=(gemEnglish?"Coco!":'¡Coco!')
+ $('play').textContent=(gemEnglish?localWord("Coco!"):'¡Coco!')
  $('game').classList.add('raiding')
- $('hint').textContent=(gemEnglish?"Tap Coco or press F · +100":'Toca a Coco o pulsa F · +100')
- const thief=document.createElement('div'),dog=gameDog.cloneNode(true)
+ $('hint').textContent=(gemEnglish?localWord("Tap Coco or press F · +100"):'Toca a Coco o pulsa F · +100')
+ const thief=document.createElement('div'),dog=cloneCoco(gameDog)
  dog.setAttribute('viewBox',homeDog.getAttribute('viewBox'))
+ cocoStill(dog)
  thief.id='cocoRaid'
  thief.setAttribute('role','button')
- thief.setAttribute('aria-label',(gemEnglish?"Catch Coco for 100 points":'Pillar a Coco y ganar 100 puntos'))
+ thief.setAttribute('aria-label',(gemEnglish?localWord("Catch Coco for 100 points"):'Pillar a Coco y ganar 100 puntos'))
  thief.tabIndex=0
  thief.setAttribute('aria-keyshortcuts','F')
  $('effectsLayer').removeAttribute('aria-hidden')
@@ -4157,10 +5379,10 @@ function stealGem(){
   if(level()>previousLevel)announceLevel()
   saveScore()
   draw()
-  $('play').textContent=(gemEnglish?"Coco!":'¡Coco!')
-  $('hint').textContent=(gemEnglish?"You caught me!":'¡Me pillaste!')
+  $('play').textContent=(gemEnglish?localWord("Coco!"):'¡Coco!')
+  $('hint').textContent=(gemEnglish?localWord("You caught me!"):'¡Me pillaste!')
   $('msg').classList.add('caught')
-  $('msg').textContent=(gemEnglish?"Caught!\n+100":'¡Pillada!\n+100')
+  $('msg').textContent=(gemEnglish?localWord("Caught!\n+100"):'¡Pillada!\n+100')
   animateUI($('msg'),[{transform:'scale(.7)',opacity:0},{transform:'scale(1.1)',opacity:1,offset:.38},{transform:'scale(1)'}],300)
   dog.style.setProperty('--lookY','-3px')
   if(!muted&&!effectsOff&&volume){
@@ -4210,7 +5432,7 @@ function stealGem(){
    dog.classList.remove('hungry')
    thief.classList.add('gotIt')
    dog.style.setProperty('--lookY','0px')
-   $('hint').textContent=(gemEnglish?"Woof! Mine!":'¡Guau! ¡Es mía!')
+   $('hint').textContent=(gemEnglish?localWord("Woof! Mine!"):'¡Guau! ¡Es mía!')
    bark()
   }
   if(t>=1){
@@ -4233,20 +5455,24 @@ function stealGem(){
 }
 // Las fusiones añaden alcance a los dos poderes originales. La guía y el
 // tablero comparten la misma lista de parejas y nombres.
-const powerLabels={burst:(gemEnglish?"Blast":'Explosiva'),cross:(gemEnglish?"Cross":'Cruz'),color:'Color'}
+const powerLabels={burst:(gemEnglish?localWord("Blast"):'Explosiva'),cross:(gemEnglish?localWord("Cross"):'Cruz'),color:'Color'}
 const demoDialog=$('fxDemo'),demoList=[]
 let demoIndex=0,demoFrame,demoBus,demoSound=true
-for(const [key,[name,tone,description]] of Object.entries({...fusionRules,...superRules})){
+function buildDemos(){
+ demoList.length=0
+ $('superGuide').replaceChildren()
+ $('fusionGuide').replaceChildren()
+ for(const [key,[name,tone,description]] of Object.entries({...fusionRules,...superRules})){
  const superPower=!!superRules[key]
  const kind=key.split('_')[1]
  const types=!superPower?key.split('_'):kind==='mix'?['burst','cross','color']:[kind,kind,kind]
- const recipe=superPower&&kind!=='mix'?'2 × '+powerLabels[kind]+(gemEnglish?" + any special":' + cualquier especial'):types.map(k=>powerLabels[k]).join(' + ')
- const info=description||(gemEnglish?"Clears every gem and earns 300 bonus points.":'Elimina todas las gemas y suma 300 puntos extra.')
+ const recipe=superPower&&kind!=='mix'?'2 × '+powerLabels[kind]+(gemEnglish?localWord(" + any special"):' + cualquier especial'):types.map(k=>powerLabels[k]).join(' + ')
+ const info=description||(gemEnglish?localWord("Clears every gem and earns 300 bonus points."):'Elimina todas las gemas y suma 300 puntos extra.')
  const index=demoList.length
  demoList.push({key,name,tone,types,recipe,info})
  const card=document.createElement('button')
  card.style.setProperty('--tone',tone)
- card.innerHTML='<strong>'+name+(gemEnglish?"</strong><span>▶ Try</span><small>":'</strong><span>▶ Probar</span><small>')+recipe+'</small><small>'+info+'</small>'
+ card.innerHTML='<strong>'+name+(gemEnglish?"</strong><span>"+localWord("▶ Try")+"</span><small>":'</strong><span>▶ Probar</span><small>')+recipe+'</small><small>'+info+'</small>'
  const prize=document.createElement('small')
  prize.className='prize'
  card.append(prize)
@@ -4260,12 +5486,14 @@ for(const [key,[name,tone,description]] of Object.entries({...fusionRules,...sup
  replay.className='replayDiscovery'
  replay.style.setProperty('--tone',tone)
  replay.hidden=true
- replay.textContent=(gemEnglish?"↻ Replay discovery with Coco":'↻ Ver descubrimiento con Coco')
- replay.setAttribute('aria-label',(gemEnglish?"Replay discovery of ":'Ver descubrimiento de ')+name+(gemEnglish?" with Coco":' con Coco'))
+ replay.textContent=(gemEnglish?localWord("↻ Replay discovery with Coco"):'↻ Ver descubrimiento con Coco')
+ replay.setAttribute('aria-label',(gemEnglish?localWord("Replay discovery of "):'Ver descubrimiento de ')+name+(gemEnglish?localWord(" with Coco"):' con Coco'))
  replay.onclick=()=>replayDiscovery(demoList[index])
  demoList[index].replay=replay
  $(superPower?'superGuide':'fusionGuide').append(card,replay)
 }
+}
+buildDemos()
 // Una marca independiente por efecto. Dos pestañas nunca suman dos veces la misma recompensa.
 let victoryPending=false
 const victory=$('victory')
@@ -4355,7 +5583,7 @@ $('vaultFinal').onclick=showVaultFinal
 function updateVaultWear(){
  const equipped=inventory.dress===islandSuit.id
  $('vaultWear').disabled=equipped||shopping||!shopOK
- $('vaultWear').textContent=equipped?(gemEnglish?"✓ Outfit equipped":'✓ Conjunto equipado'):!shopOK?(gemEnglish?"Saving unavailable":'Guardado no disponible'):(gemEnglish?"Equip outfit":'Equipar conjunto')
+ $('vaultWear').textContent=equipped?(gemEnglish?localWord("✓ Outfit equipped"):'✓ Conjunto equipado'):!shopOK?(gemEnglish?localWord("Saving unavailable"):'Guardado no disponible'):(gemEnglish?localWord("Equip outfit"):'Equipar conjunto')
 }
 $('vaultWear').onclick=async()=>{
  if(!vaultComplete())return
@@ -4374,26 +5602,27 @@ function playFinale(vault,rate){
   finished=true
   clearTimeout(timer)
   film.onended=film.onerror=skip.onclick=null
-  film.pause()
+  releaseMovie(film)
   victory.classList.remove('cinema')
   if(victory.open)$('victoryDone').focus({preventScroll:true})
  }
  skip.onclick=film.onended=film.onerror=finish
  skip.focus({preventScroll:true})
  timer=setTimeout(finish,3000+5100/rate)
+ prepareMovie(film)
  film.playbackRate=rate
  film.muted=true
  film.currentTime=0
  film.play().catch(finish)
  return finish
 }
-const fusionCaption=victory.querySelector('p').innerHTML
+let fusionCaption=victory.querySelector('p').innerHTML
 function showVictory(resume,vault=false){
  victory.classList.toggle('vaultWin',vault)
- victory.querySelector('.victoryText').textContent=vault?(gemEnglish?"★ 4 OF 4 CHESTS ★":'★ 4 DE 4 COFRES ★'):(gemEnglish?"★ 10 OF 10 ★":'★ 10 DE 10 ★')
- $('victoryTitle').textContent=vault?(gemEnglish?"All four islands!":'¡Las cuatro islas!'):(gemEnglish?"Collection complete!":'¡Colección completa!')
+ victory.querySelector('.victoryText').textContent=vault?(gemEnglish?localWord("★ 4 OF 4 CHESTS ★"):'★ 4 DE 4 COFRES ★'):(gemEnglish?localWord("★ 10 OF 10 ★"):'★ 10 DE 10 ★')
+ $('victoryTitle').textContent=vault?(gemEnglish?localWord("All four islands!"):'¡Las cuatro islas!'):(gemEnglish?localWord("Collection complete!"):'¡Colección completa!')
  victory.querySelector('strong').textContent=vault?islandSuit.name:eclipseSuit.name
- victory.querySelector('p').innerHTML=vault?(wear?(gemEnglish?"Choose “No accessory” to show the headband.":'Elige «Sin accesorio» para lucir la diadema.'):(gemEnglish?"Exclusive outfit unlocked":'Conjunto exclusivo desbloqueado')):fusionCaption
+ victory.querySelector('p').innerHTML=vault?(wear?(gemEnglish?localWord("Choose “No accessory” to show the headband."):'Elige «Sin accesorio» para lucir la diadema.'):(gemEnglish?localWord("Exclusive outfit unlocked"):'Conjunto exclusivo desbloqueado')):fusionCaption
  $('vaultWear').hidden=!vault
  if(vault)updateVaultWear()
  const dog=shopPreview('coco',{art:looks[wear][2]})
@@ -4401,14 +5630,14 @@ function showVictory(resume,vault=false){
  decorateBody(dog,vault?{dress:islandSuit.id}:{dress:eclipseSuit.id,prop:inventory.prop})
  cocoTrick(dog,true,2200)
  $('victoryCoco').replaceChildren(dog)
- $('victoryDone').textContent=resume||vault&&$('vault').hidden?(gemEnglish?"Continue":'Continuar'):(gemEnglish?"Back to collection":'Volver a la colección')
+ $('victoryDone').textContent=resume||vault&&$('vault').hidden?(gemEnglish?localWord("Continue"):'Continuar'):(gemEnglish?localWord("Back to collection"):'Volver a la colección')
  victory.showModal()
  stopMusic()
  const rate=resume||vault?1:replayRate
  setAnimationRate(victory,rate)
 
  const stopFireworks=fireworks(rate)
- const finishIntro=null
+ const finishIntro=reducedMotion.matches?null:playFinale(vault,rate)
  if(!musicOff&&!muted&&!document.hidden)chime(4,true)
  victory.onclose=()=>{
   finishIntro?.()
@@ -4426,35 +5655,35 @@ document.addEventListener('visibilitychange',()=>{
 function updateLegend(){
  const complete=discoveries.size===collectionKeys.length
  const equipped=inventory.gem===sunGems.id&&inventory.dress===eclipseSuit.id
- $('legendTitle').textContent=complete?(gemEnglish?"★ Legendary reward unlocked":'★ Premio legendario desbloqueado'):(gemEnglish?"Legendary reward · Locked":'Premio legendario · Bloqueado')
- $('legendHint').textContent=complete?(gemEnglish?"Equip them separately in the fitting room too.":'También puedes equiparlos por separado en el probador.'):(gemEnglish?"Discover every effect to earn the outfit and gems.":'Descubre todos los efectos para conseguir el conjunto y las gemas.')
+ $('legendTitle').textContent=complete?(gemEnglish?localWord("★ Legendary reward unlocked"):'★ Premio legendario desbloqueado'):(gemEnglish?localWord("Legendary reward · Locked"):'Premio legendario · Bloqueado')
+ $('legendHint').textContent=complete?(gemEnglish?localWord("Equip them separately in the fitting room too."):'También puedes equiparlos por separado en el probador.'):(gemEnglish?localWord("Discover every effect to earn the outfit and gems."):'Descubre todos los efectos para conseguir el conjunto y las gemas.')
  $('legendReplay').hidden=!complete
  $('legendEquip').hidden=!complete
  $('legendEquip').disabled=equipped||shopping||!shopOK
- $('legendEquip').textContent=equipped?(gemEnglish?"✓ Both equipped":'✓ Ambos equipados'):(gemEnglish?"Equip both":'Equipar ambos')
+ $('legendEquip').textContent=equipped?(gemEnglish?localWord("✓ Both equipped"):'✓ Ambos equipados'):(gemEnglish?localWord("Equip both"):'Equipar ambos')
 }
 $('legendArt').replaceChildren(shopPreview('dress',eclipseSuit),shopPreview('gem',sunGems))
 $('legendEquip').onclick=async()=>{
  $('legendEquip').disabled=true
  await applyProducts({dress:eclipseSuit,gem:sunGems})
  updateLegend()
- if(!shopOK)$('legendHint').textContent=(gemEnglish?"Could not save your change.":'No se ha podido guardar el cambio.')
+ if(!shopOK)$('legendHint').textContent=(gemEnglish?localWord("Could not save your change."):'No se ha podido guardar el cambio.')
 }
 function paintAlbum(){
  updateLegend()
  const count=discoveries.size,total=demoList.length
- $('albumCount').textContent=count===total?(gemEnglish?"★ Collection complete":'★ Colección completa'):count+(gemEnglish?" of ":' de ')+total+(gemEnglish?" discovered":' descubiertas')
+ $('albumCount').textContent=count===total?(gemEnglish?localWord("★ Collection complete"):'★ Colección completa'):count+(gemEnglish?localWord(" of "):' de ')+total+(gemEnglish?localWord(" discovered"):' descubiertas')
  $('albumProgress').max=total
  $('albumProgress').value=count
  refreshReplayResume()
  $('albumPlayAll').disabled=!count
- $('albumPlayAll').textContent=count?(gemEnglish?"▶ Watch all with Coco · ":'▶ Ver todas con Coco · ')+count:(gemEnglish?"▶ Watch all with Coco":'▶ Ver todas con Coco')
- $('albumPaws').textContent=albumEarnings()+(gemEnglish?" of ":' de ')+demoList.reduce((n,d)=>n+discoveryPrize(d.key),0)+(gemEnglish?" paw prints earned":' huellas ganadas')
+ $('albumPlayAll').textContent=count?(gemEnglish?localWord("▶ Watch all with Coco · "):'▶ Ver todas con Coco · ')+count:(gemEnglish?localWord("▶ Watch all with Coco"):'▶ Ver todas con Coco')
+ $('albumPaws').textContent=albumEarnings()+(gemEnglish?localWord(" of "):' de ')+demoList.reduce((n,d)=>n+discoveryPrize(d.key),0)+(gemEnglish?localWord(" paw prints earned"):' huellas ganadas')
  for(const {card,key,replay} of demoList){
   const found=discoveries.has(key)
   replay.hidden=!found
   card.classList.toggle('found',found)
-  card.querySelector('.prize').textContent=(found?(gemEnglish?"✓ Earned · +":'✓ Conseguida · +'):(gemEnglish?"Undiscovered · +":'Por descubrir · +'))+discoveryPrize(key)+(gemEnglish?" paw prints":' huellas')+(found?(gemEnglish?" received":' recibidas'):'')
+  card.querySelector('.prize').textContent=(found?(gemEnglish?localWord("✓ Earned · +"):'✓ Conseguida · +'):(gemEnglish?localWord("Undiscovered · +"):'Por descubrir · +'))+discoveryPrize(key)+(gemEnglish?localWord(" paw prints"):' huellas')+(found?(gemEnglish?localWord(" received"):' recibidas'):'')
  }
 }
 function loadAlbum(){
@@ -4495,8 +5724,8 @@ function refreshReplayResume(){
  drawDiscoveryGems(icons,gems)
  button.querySelector('strong').textContent=name
  button.querySelector('.resumeRail i').style.width=percent+'%'
- const position=saved.series?(saved.series.index+1)+(gemEnglish?" of ":' de ')+saved.series.items.length+' · ':''
- button.querySelector('em').textContent=position+percent+(gemEnglish?"% watched":' % visto')
+ const position=saved.series?(saved.series.index+1)+(gemEnglish?localWord(" of "):' de ')+saved.series.items.length+' · ':''
+ button.querySelector('em').textContent=position+percent+(gemEnglish?localWord("% watched"):' % visto')
 }
 $('albumResume').onclick=()=>{
  const saved=readReplayPosition()
@@ -4594,7 +5823,7 @@ function drawDiscoveryGems(art,gems){
   art.append(icon)
  })
 }
-function useFusionFilm(){return !reducedMotion.matches&&!!false}
+function useFusionFilm(){return !reducedMotion.matches&&!!$('fusionFilm').canPlayType('video/mp4')}
 function discoveryDuration(triple){return useFusionFilm()?5042:triple?2850:2500}
 function showDiscovery({key,name,tone,prize,count,gems},replay=false,series=null,elapsed=0){
  const more=series&&series.index+1<series.items.length
@@ -4605,14 +5834,14 @@ function showDiscovery({key,name,tone,prize,count,gems},replay=false,series=null
  $('discoveryControls').classList.toggle('series',!!series)
  $('discoveryPrev').hidden=$('discoveryPause').hidden=!series
  $('discoveryPrev').disabled=!series?.index
- $('discoveryPause').textContent=(gemEnglish?"Pause":'Pausar')
+ $('discoveryPause').textContent=(gemEnglish?localWord("Pause"):'Pausar')
  $('discoveryStop').hidden=!series
  const triple=gems.length===3
  discoveryDialog.style.setProperty('--tone',tone)
- $('discoveryType').textContent=series?(gemEnglish?"✦ Replay ":'✦ Repetición ')+(series.index+1)+(gemEnglish?" of ":' de ')+series.items.length+' ✦':replay?(gemEnglish?"✦ Replay ✦":'✦ Repetición ✦'):triple?(gemEnglish?"✦ New super fusion ✦":'✦ Nueva superfusión ✦'):(gemEnglish?"✦ New fusion ✦":'✦ Nueva fusión ✦')
+ $('discoveryType').textContent=series?(gemEnglish?localWord("✦ Replay "):'✦ Repetición ')+(series.index+1)+(gemEnglish?localWord(" of "):' de ')+series.items.length+' ✦':replay?(gemEnglish?localWord("✦ Replay ✦"):'✦ Repetición ✦'):triple?(gemEnglish?localWord("✦ New super fusion ✦"):'✦ Nueva superfusión ✦'):(gemEnglish?localWord("✦ New fusion ✦"):'✦ Nueva fusión ✦')
  $('discoveryName').textContent=name
  $('discoveryPrize').querySelector('span').textContent='+'+pawsText(prize)
- $('discoveryCount').textContent=(gemEnglish?"Collection · ":'Colección · ')+count+(gemEnglish?" of ":' de ')+collectionKeys.length
+ $('discoveryCount').textContent=(gemEnglish?localWord("Collection · "):'Colección · ')+count+(gemEnglish?localWord(" of "):' de ')+collectionKeys.length
  $('discoveryTrack').replaceChildren(...collectionKeys.map((_,i)=>{
   const segment=document.createElement('i')
   segment.className=i===count-1?'latest':i<count?'filled':''
@@ -4630,7 +5859,7 @@ function showDiscovery({key,name,tone,prize,count,gems},replay=false,series=null
   star.style.setProperty('--r',(triple?150:125)/(1+1.55*Math.abs(Math.sin(a)))+'px')
   art.append(star)
  }
- $('discoveryNext').textContent=more?(gemEnglish?"Next":'Siguiente'):finale?(gemEnglish?"Celebrate":'Celebrar'):replay?(gemEnglish?"Back":'Volver'):discoveryQueue.length?(gemEnglish?"Next":'Siguiente'):victoryPending?(gemEnglish?"Celebrate":'Celebrar'):(gemEnglish?"Continue":'Continuar')
+ $('discoveryNext').textContent=more?(gemEnglish?localWord("Next"):'Siguiente'):finale?(gemEnglish?localWord("Celebrate"):'Celebrar'):replay?(gemEnglish?localWord("Back"):'Volver'):discoveryQueue.length?(gemEnglish?localWord("Next"):'Siguiente'):victoryPending?(gemEnglish?localWord("Celebrate"):'Celebrar'):(gemEnglish?localWord("Continue"):'Continuar')
  const dog=shopPreview('coco',{art:looks[wear][2]})
  dog.querySelector('.snout').insertAdjacentHTML('beforeend',
   '<g class="yip"><path d="M206 251Q232 264 263 247Q244 298 206 251Z" fill="#441733" stroke="#31182a" stroke-width="3"/><path d="M221 264Q238 256 250 263Q236 289 221 264Z" fill="#ff7397"/></g>')
@@ -4641,7 +5870,7 @@ function showDiscovery({key,name,tone,prize,count,gems},replay=false,series=null
  discoveryDialog.showModal()
  const duration=discoveryDuration(triple)
  let rate=replay?replayRate:1
- if(cinema)film.currentTime=elapsed/1000
+ if(cinema){prepareMovie(film);film.currentTime=elapsed/1000}
  if(replay)setAnimationRate(discoveryDialog,rate)
  if(elapsed)for(const animation of discoveryDialog.getAnimations({subtree:true}))animation.currentTime=elapsed
  let stopDiscoverySound=discoverySound(triple,rate,elapsed/1000)
@@ -4677,18 +5906,18 @@ function showDiscovery({key,name,tone,prize,count,gems},replay=false,series=null
    const index=seek.valueAsNumber-1
    const title=series.items[index].name
    seek.style.setProperty('--played',(total===1?100:100*index/(total-1))+'%')
-   seek.setAttribute('aria-valuetext',(index+1)+(gemEnglish?" of ":' de ')+total+' · '+title)
-   seek.labels[0].textContent=total===1?(gemEnglish?"1 of 1":'1 de 1'):(gemEnglish?"Jump to animation":'Saltar a una animación')
+   seek.setAttribute('aria-valuetext',(index+1)+(gemEnglish?localWord(" of "):' de ')+total+' · '+title)
+   seek.labels[0].textContent=total===1?(gemEnglish?localWord("1 of 1"):'1 de 1'):(gemEnglish?localWord("Jump to animation"):'Saltar a una animación')
    preview.hidden=!seeking
    if(!seeking||previewIndex===index)return
    previewIndex=index
    const {gems,tone}=discoveryMemory(series.items[index])
    preview.style.setProperty('--tone',tone)
    preview.style.setProperty('--position',100*index/Math.max(1,total-1)+'%')
-   preview.querySelector('small').textContent=(index+1)+' · '+(gems.length===3?(gemEnglish?"Super fusion":'Superfusión'):(gemEnglish?"Fusion":'Fusión'))
+   preview.querySelector('small').textContent=(index+1)+' · '+(gems.length===3?(gemEnglish?localWord("Super fusion"):'Superfusión'):(gemEnglish?localWord("Fusion"):'Fusión'))
    preview.querySelector('strong').textContent=title
    if(!$('seekScene').querySelector('svg')){
-    const previewDog=dog.cloneNode(true)
+    const previewDog=cloneCoco(dog)
     previewDog.querySelector('.turnFrames')?.remove()
     previewDog.classList.remove('spinJoy','sitJoy')
     $('seekScene').prepend(previewDog)
@@ -4761,13 +5990,13 @@ function showDiscovery({key,name,tone,prize,count,gems},replay=false,series=null
  }
  $('discoveryPause').onclick=()=>{
   manualPause=!manualPause
-  $('discoveryPause').textContent=manualPause?(gemEnglish?"Resume":'Reanudar'):(gemEnglish?"Pause":'Pausar')
+  $('discoveryPause').textContent=manualPause?(gemEnglish?localWord("Resume"):'Reanudar'):(gemEnglish?localWord("Pause"):'Pausar')
   scheduleClose()
  }
  document.addEventListener('visibilitychange',scheduleClose)
  scheduleClose()
  discoveryDialog.onclose=()=>{
-  film.pause()
+  releaseMovie(film)
   discoveryDialog.classList.remove('cinema')
   if(replay){
    clearInterval(checkpointTimer)
@@ -4821,7 +6050,7 @@ window.addEventListener('storage',e=>{
 })
 $('album').onclick=()=>{
  $('guide').classList.add('albumOnly')
- $('guideTitle').textContent=(gemEnglish?"Fusion collection":'Colección de fusiones')
+ $('guideTitle').textContent=(gemEnglish?localWord("Fusion collection"):'Colección de fusiones')
  $('fusionLab').open=true
  showPanel('guide')
 }
@@ -4835,11 +6064,11 @@ function runDemo(index){
  demoIndex=(index+demoList.length)%demoList.length
  const {name,tone,types,recipe,info}=demoList[demoIndex]
  demoDialog.style.setProperty('--tone',tone)
- $('fxIndex').textContent=(types.length===3?(gemEnglish?"Super fusion":'Superfusión'):(gemEnglish?"Fusion":'Fusión'))+' · '+(demoIndex+1)+' / '+demoList.length
+ $('fxIndex').textContent=(types.length===3?(gemEnglish?localWord("Super fusion"):'Superfusión'):(gemEnglish?localWord("Fusion"):'Fusión'))+' · '+(demoIndex+1)+' / '+demoList.length
  $('fxName').textContent=name
  $('fxInfo').textContent=info
  $('fxRecipe').textContent=recipe
- $('fxSound').textContent=demoSound?(gemEnglish?"🔊 Mute demo":'🔊 Silenciar prueba'):(gemEnglish?"🔇 Enable demo sound":'🔇 Activar sonido de prueba')
+ $('fxSound').textContent=demoSound?(gemEnglish?localWord("🔊 Mute demo"):'🔊 Silenciar prueba'):(gemEnglish?localWord("🔇 Enable demo sound"):'🔇 Activar sonido de prueba')
  $('fxSound').setAttribute('aria-pressed',String(demoSound))
  // El audio de prueba tiene su propia salida y no modifica las preferencias.
  if(demoSound){
@@ -4848,7 +6077,7 @@ function runDemo(index){
    demoBus=audio.createGain()
    demoBus.gain.value=.32
    demoBus.connect(gemSession.destination(audio))
-  }else $('fxSound').textContent=(gemEnglish?"Audio unavailable":'Audio no disponible')
+  }else $('fxSound').textContent=(gemEnglish?localWord("Audio unavailable"):'Audio no disponible')
  }
  const c=$('fxBoard').getContext('2d')
  c.setTransform(.6,0,0,.6,0,0)
@@ -5174,7 +6403,7 @@ function drawFusion({key,tone,members:pair,zones,rows,cols},t,light,ctx=boardCon
  }
  ctx.restore()
 }
-function lineRewards(lines){
+function lineRewards(lines,board=grid){
  // En los cruces, reservar primero el centro de la línea más larga.
  const used=new Set(),rewards=[]
  for(const line of lines.sort((a,b)=>b.length-a.length)){
@@ -5187,7 +6416,7 @@ function lineRewards(lines){
   const id=line[best],x=id%8,y=Math.floor(id/8)
   used.add(id)
   const power=line.length===4?'burst':line.length===5?'cross':'color'
-  rewards.push({x,y,kind:grid[y][x],power})
+  rewards.push({x,y,kind:board[y][x],power})
  }
  return rewards
 }
@@ -5248,6 +6477,7 @@ function resolve(){
   const triples=fusions.filter(f=>f.super).length
   const earned=hits.size*10*++chain+300*triples
   points+=earned
+  if(chain>=2)creditCombo()
   recordDay('clear',{rows:fullRows.length,gems:hits.size-broken,powers:blasts.length,combo:chain===2?1:0,points:earned})
   missionProgress('rows',fullRows.length)
   missionProgress('gems',hits.size-broken)
@@ -5299,7 +6529,7 @@ function resolve(){
   }
   if(level()>previousLevel)announceLevel()
   saveScore()
-  draw();$('msg').textContent=(fullRows.length ? (fullRows.length===1?(gemEnglish?"Row!":'¡Fila!'):fullRows.length+(gemEnglish?" rows":' filas'))+'\n':'')+'+'+earned
+  draw();$('msg').textContent=(fullRows.length ? (fullRows.length===1?(gemEnglish?localWord("Row!"):'¡Fila!'):fullRows.length+(gemEnglish?localWord(" rows"):' filas'))+'\n':'')+'+'+earned
   if(blasts.length){
    const types=[...new Set(blasts.map(b=>b.power))]
    if(fusions.length){
@@ -5308,17 +6538,17 @@ function resolve(){
     const unpaired=blasts.filter(b=>!fusions.some(f=>f.members.includes(b)))
     if(unpaired.length)playPowers([...new Set(unpaired.map(b=>b.power))])
    }else playPowers(types)
-   const title=triples?(triples>1?(gemEnglish?"Super fusion ×":'¡Superfusión ×')+triples+'!':(gemEnglish?"Super fusion!":'¡Superfusión!')):fusions.length>1?(gemEnglish?'':'¡')+fusions.length+(gemEnglish?" fusions!":' fusiones!'):fusions.length?(gemEnglish?'':'¡')+fusions[0].name+'!':
-    types.length>1?(gemEnglish?"Combined powers!":'¡Poderes combinados!'):activationNames[types[0]]
+   const title=triples?(triples>1?(gemEnglish?localWord("Super fusion ×"):'¡Superfusión ×')+triples+'!':(gemEnglish?localWord("Super fusion!"):'¡Superfusión!')):fusions.length>1?(gemEnglish?'':'¡')+fusions.length+(gemEnglish?localWord(" fusions!"):' fusiones!'):fusions.length?(gemEnglish?'':'¡')+fusions[0].name+'!':
+    types.length>1?(gemEnglish?localWord("Combined powers!"):'¡Poderes combinados!'):activationNames[types[0]]
    $('msg').textContent=title+'\n+'+earned
   }else if(chain===1)chime(fullRows.length,match)
    if(!blasts.length&&(cracks.length||broken)){
-    $('msg').textContent=(broken?(gemEnglish?"Stone broken!":'¡Piedra rota!'):(gemEnglish?"Cracked!":'¡Grieta!'))+'\n+'+earned
+    $('msg').textContent=(broken?(gemEnglish?localWord("Stone broken!"):'¡Piedra rota!'):(gemEnglish?localWord("Cracked!"):'¡Grieta!'))+'\n+'+earned
    }
   const rewards=lineRewards(rewardLines)
-  const gift=rewards.length>1?(gemEnglish?'':'¡')+rewards.length+(gemEnglish?" specials!":' especiales!'):rewards.length?
-   {burst:(gemEnglish?"Blast gem created!":'¡Explosiva creada!'),cross:(gemEnglish?"Cross gem created!":'¡Cruz creada!'),color:(gemEnglish?"Color gem created!":'¡Gema de color creada!')}[rewards[0].power]:null
-  cheer((triples&&(gemEnglish?'':'¡')+fusions[0].name+'!')||gift||(chain>1?(gemEnglish?"Loot ×":'¡Botín ×')+chain+'!':blasts.length?(gemEnglish?"That one sparkles!":'¡Esa brilla más!'):(gemEnglish?"Mine, mine!":'¡Mías, mías!')))
+  const gift=rewards.length>1?(gemEnglish?'':'¡')+rewards.length+(gemEnglish?localWord(" specials!"):' especiales!'):rewards.length?
+   {burst:(gemEnglish?localWord("Blast gem created!"):'¡Explosiva creada!'),cross:(gemEnglish?localWord("Cross gem created!"):'¡Cruz creada!'),color:(gemEnglish?localWord("Color gem created!"):'¡Gema de color creada!')}[rewards[0].power]:null
+  cheer((firstClassic&&points>=30&&points-earned<30&&(gemEnglish?localWord('Goal reached! 30 pts'):'¡Objetivo logrado! 30 pts'))||(triples&&(gemEnglish?'':'¡')+fusions[0].name+'!')||gift||(chain>1?(gemEnglish?localWord("Loot ×"):'¡Botín ×')+chain+'!':blasts.length?(gemEnglish?localWord("That one sparkles!"):'¡Esa brilla más!'):(gemEnglish?localWord("Mine, mine!"):'¡Mías, mías!')))
   celebrate(hits,fullRows,blasts,()=>{
    for(const id of hits){
     const x=id%8,y=Math.floor(id/8)
@@ -5331,7 +6561,7 @@ function resolve(){
     specials[y][x]=power
    }
    settleColumns()
-  },rewards,fusions);return
+  },rewards,fusions,earned);return
  }
  continueDiscoveries()
 }
@@ -5412,15 +6642,18 @@ function down(manual=false,distance=0){
   grid[piece.y+b][piece.x+a]=k
   owners[piece.y+b][piece.x+a]=id
  }
+ lockLights()
  if(questRun){questRun.used++;questRun.removed=0}
  recordDay('drop',{pieces:1})
- piece=null;chain=0;untilRaid--;resolve()
+ companionDirty=true
+ piece=null;chain=0;comboDate=dayNumber();comboDrop=serial;untilRaid--;resolve()
 }
 function toggle(){
  if(skipHeist){skipHeist();return}
  enableAudio()
  if(state==='clearing')return
  if(state==='over')reset()
+ if(state==='ready'){firstClassic=takeFirstClassic();coachRun=beginCoaching();runPlayer=activePlayer;gameBinding=!questRun&&startingLevel===1?bindingFor(runPlayer):null}
  if(state!=='running')$('board').focus({preventScroll:true})
  if(state==='running'){clearTimeout(timer);state='paused'}
  else if(pendingStep){
@@ -5466,7 +6699,26 @@ function input(key){
  draw(from)
 }
 $('play').onclick=toggle
+function trimBoardCache(){
+ if(state==='clearing'||skipHeist)return
+ if(clearSnapshot){clearSnapshot.width=0;clearSnapshot=null}
+ if($('game').hidden&&ctx.canvas.width&&!pendingStep){
+  cancelAnimationFrame(motionFrame);motionFrame=null
+  ctx.canvas.width=0
+  covered.clear()
+ }
+ if(boardSurface.width)boardSurface.width=0
+ surfaceReady=false
+ for(const tile of gemSprites)if(tile)tile.width=0
+ gemSprites.length=0
+ miniCache.clear()
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)trimBoardCache()
+})
 function showPanel(panel){
+ if(panel!=='shop'&&!$('fitting').open&&$('products').childElementCount)$('products').replaceChildren()
+ if($('game').hidden)trimBoardCache()
  if(panel==='finish'||panel==='outcome')queueMicrotask(()=>gemSession.end(panel));
  if(vaultRun&&panel!=='vault')endVault()
  if(panel!=='quest')closeChestReplay()
@@ -5485,11 +6737,12 @@ function showPanel(panel){
  refreshDaily()
  updateBest()
  $('quitQuest').hidden=state!=='paused'
- $('quitQuest').textContent=questRun?(gemEnglish?"Exit mission":'Salir de la misión'):(gemEnglish?"End game":'Terminar partida')
+ $('quitQuest').textContent=questRun?(gemEnglish?localWord("Exit mission"):'Salir de la misión'):(gemEnglish?localWord("End game"):'Terminar partida')
  $('difficulty').disabled=state==='paused'
- $('difficulty').querySelector('legend').textContent=state==='paused'?(gemEnglish?"Game difficulty":'Dificultad de la partida'):(gemEnglish?"Difficulty":'Dificultad')
+ $('difficulty').querySelector('legend').textContent=state==='paused'?(gemEnglish?localWord("Game difficulty"):'Dificultad de la partida'):(gemEnglish?localWord("Difficulty"):'Dificultad')
  $('start').classList.toggle('resumeGame',state==='paused')
- $('start').textContent=state==='paused'?(questRun?(gemEnglish?"▶ Resume mission ":'▶ Seguir misión ')+(questRun.m.index+1):(gemEnglish?"▶ Continue · ":'▶ Continuar · ')+points+' pts'):(gemEnglish?"▶ Classic":'▶ Clásico')
+ $('start').textContent=state==='paused'?(questRun?(gemEnglish?localWord("▶ Resume mission "):'▶ Seguir misión ')+(questRun.m.index+1):(gemEnglish?localWord("▶ Continue · "):'▶ Continuar · ')+points+localWord(' pts')):(gemEnglish?localWord("▶ Play"):'▶ Jugar')
+ if(questRun?.lit&&state==='paused')$('start').textContent=gemEnglish?localWord('▶ Resume light board'):'▶ Seguir tablero de luces'
  const target=panel==='finish'?$('endTitle'):panel==='guide'?$('guideTitle'):$(panel).querySelector('button:not([hidden]):not(:disabled)')
  target.focus({preventScroll:true})
  window.scrollTo(0,0)
@@ -5521,16 +6774,17 @@ function cocoLaugh(){
  return bus
 }
 function finalHeist(){
+ if(!questRun&&gamesBridge)record5('classic')
  discardRun()
  clearLevelUp()
  $('msg').textContent=''
  $('game').classList.add('finale')
- $('play').textContent=(gemEnglish?"Skip »":'Saltar »')
- $('hint').textContent=(gemEnglish?"Coco takes the loot!":'¡Coco se lleva el botín!')
+ $('play').textContent=(gemEnglish?localWord("Skip »"):'Saltar »')
+ $('hint').textContent=(gemEnglish?localWord("Coco takes the loot!"):'¡Coco se lleva el botín!')
  const scene=document.createElement('div')
  scene.id='heist'
  scene.innerHTML=`${gemEnglish?"<strong>Ha ha ha!</strong><div class=\"bandit\">\n <svg class=\"sack\" viewBox=\"0 0 160 128\" aria-hidden=\"true\">\n <path fill=\"#c37a36\" stroke=\"#54283a\" stroke-width=\"5\" d=\"M56 34L38 8Q78 20 119 6L103 34C165 78 151 122 81 122S-8 80 56 34Z\"/>\n <path fill=\"#ffca68\" d=\"M52 51Q88 28 110 62T79 113Q11 106 52 51\"/>\n <path fill=\"none\" stroke=\"#693245\" stroke-width=\"10\" stroke-linecap=\"round\" d=\"M51 34H109\"/>\n <path fill=\"#ff4389\" stroke=\"#a72468\" stroke-width=\"3\" d=\"M53 72L64 58H96L107 72L80 99Z\"/>\n <path fill=\"#ffd7f2\" d=\"M66 61H82L72 72H57Z\"/>\n </svg></div>":"<strong>¡Ja, ja, ja!</strong><div class=\"bandit\">\n <svg class=\"sack\" viewBox=\"0 0 160 128\" aria-hidden=\"true\">\n <path fill=\"#c37a36\" stroke=\"#54283a\" stroke-width=\"5\" d=\"M56 34L38 8Q78 20 119 6L103 34C165 78 151 122 81 122S-8 80 56 34Z\"/>\n <path fill=\"#ffca68\" d=\"M52 51Q88 28 110 62T79 113Q11 106 52 51\"/>\n <path fill=\"none\" stroke=\"#693245\" stroke-width=\"10\" stroke-linecap=\"round\" d=\"M51 34H109\"/>\n <path fill=\"#ff4389\" stroke=\"#a72468\" stroke-width=\"3\" d=\"M53 72L64 58H96L107 72L80 99Z\"/>\n <path fill=\"#ffd7f2\" d=\"M66 61H82L72 72H57Z\"/>\n </svg></div>"}`
- const dog=gameDog.cloneNode(true)
+ const dog=cloneCoco(gameDog)
  dog.classList.remove('happy','hungry')
  dog.removeAttribute('tabindex')
  dog.setAttribute('aria-hidden','true')
@@ -5544,32 +6798,48 @@ function finalHeist(){
  bandit.prepend(dog)
  $('effectsLayer').append(scene)
  const movie=$('heistMovie'),film=$('lootFilm')
- const withFilm=!reducedMotion.matches&&!document.hidden&&movie.showModal&&false
+ const withFilm=!reducedMotion.matches&&!document.hidden&&movie.showModal&&film.canPlayType('video/mp4')
  let sound=withFilm?null:cocoLaugh(),deadline
- if(withFilm)scene.querySelector('strong').textContent=(gemEnglish?"The loot!":'¡El botín!')
- const sprites=document.createElement('canvas')
- sprites.width=800;sprites.height=1400
- sprites.getContext('2d').drawImage(ctx.canvas,0,0)
+ if(withFilm)scene.querySelector('strong').textContent=(gemEnglish?localWord("The loot!"):'¡El botín!')
+ const sprites=clearSnapshot||document.createElement('canvas')
+ clearSnapshot=null
  const gems=[]
+ let left=800,top=1400,right=0,bottom=0
  grid.forEach((row,y)=>row.forEach((k,x)=>{
   if(k===null||k>=STONE)return
+  left=Math.min(left,x*100);right=Math.max(right,x*100+100)
+  top=Math.min(top,y*100);bottom=Math.max(bottom,y*100+100)
   gems.push({x:x*100,y:y*100,delay:260+38*y+18*x})
   grid[y][x]=owners[y][x]=specials[y][x]=null
  }))
+ // Preserve the neighbouring texels used by bilinear scaling during flight.
+ if(gems.length&&!reducedMotion.matches){
+  left=Math.max(0,left-1);top=Math.max(0,top-1)
+  const w=Math.min(800,right+1)-left,h=Math.min(1400,bottom+1)-top
+  if(sprites.width!==w)sprites.width=w
+  if(sprites.height!==h)sprites.height=h
+  sprites.getContext('2d',{alpha:false}).drawImage(ctx.canvas,-left,-top)
+ }else sprites.width=0
  piece=null
  drawBoard()
- const empty=document.createElement('canvas')
- empty.width=800;empty.height=1400
- empty.getContext('2d').drawImage(ctx.canvas,0,0)
+ const empty=backgroundGrid();const stones=[];grid.forEach((row,y)=>row.forEach((k,x)=>{if(k!==null)stones.push([x,y,k])}))
  const reduced=reducedMotion.matches,start=performance.now()
  let frameId,announced=false
+ let nativeClip=null
  const finish=skipHeist=()=>{
   if(skipHeist!==finish)return
+  if(nativeClip){
+   nativeClip.onmessage=null
+   nativeClip.postMessage('cancel')
+   nativeClip=null
+  }
   clearTimeout(deadline)
   film.onended=film.onerror=film.onplaying=movie.oncancel=$('skipMovie').onclick=null
-  film.pause()
+  releaseMovie(film)
+  $('game').style.visibility=''
   if(movie.open)movie.close()
   cancelAnimationFrame(frameId)
+  sprites.width=0
   sound?.disconnect()
   scene.remove()
   $('game').classList.remove('finale')
@@ -5579,51 +6849,96 @@ function finalHeist(){
  function frame(now){
   const elapsed=Math.max(0,now-start)*(withFilm?1.9:1)
   if(withFilm&&elapsed>=1640){
+   sprites.width=0
    scene.remove()
    film.onended=film.onerror=movie.oncancel=$('skipMovie').onclick=finish
    film.onplaying=()=>{film.onplaying=null;sound=cocoLaugh()}
    deadline=setTimeout(finish,8000)
-   movie.showModal()
-   film.currentTime=0
-   film.play().catch(finish)
+   nativeClip=window.GemitasHeist
+   if(nativeClip)$('game').style.visibility='hidden'
+   ctx.canvas.width=0
+   boardSurface.width=0;surfaceReady=false
+   for(const tile of gemSprites)if(tile)tile.width=0
+   gemSprites.length=0
+   miniCache.clear()
+   if(clearSnapshot){clearSnapshot.width=0;clearSnapshot=null}
+   const webClip=()=>{
+    nativeClip=null
+    $('game').style.visibility=''
+    prepareMovie(film)
+    movie.showModal()
+    film.currentTime=0
+    film.play().catch(finish)
+   }
+   if(!nativeClip)webClip()
+   else{
+    nativeClip.onmessage=({data})=>{
+     if(skipHeist!==finish)return
+     nativeClip.onmessage=null
+     nativeClip=null
+     if(data==='fallback'){
+      clearTimeout(deadline)
+      deadline=setTimeout(finish,8000)
+      webClip()
+     }else finish()
+    }
+    try{nativeClip.postMessage((gemEnglish?'en':'es')+(muted||effectsOff||gemSession.blocked?'':'-sound'))}catch{webClip()}
+   }
    return
   }
   if(elapsed>=(reduced?1250:2200)){skipHeist();return}
   if(!reduced){
    ctx.drawImage(empty,0,0)
+   for(const [x,y,k] of stones)drawGem(ctx,x*100,y*100,k,specials[y][x])
    for(const {x,y,delay} of gems){
     const t=Math.max(0,(elapsed-delay)/710)
     if(t>=1)continue
     const p=t*t,size=100-85*p
     const dx=(x+50)*(1-p)+400*p+Math.sin(Math.PI*t)*(x<400?-50:50)
     const dy=(y+50)*(1-p)+800*p-135*Math.sin(Math.PI*t)
-    ctx.drawImage(sprites,x,y,100,100,dx-size/2,dy-size/2,size,size)
+    ctx.drawImage(sprites,x-left,y-top,100,100,dx-size/2,dy-size/2,size,size)
    }
    const exit=Math.max(0,(elapsed-1730)/470)
    bandit.style.transform='translate('+100*exit*exit+'%,'+(-12*Math.sin(exit*Math.PI))+'%) rotate('+exit*22+'deg)'
   }
-  if(!withFilm&&elapsed>1130&&!announced){announced=true;scene.querySelector('strong').textContent=(gemEnglish?"All mine!":'¡Todas para mí!')}
+  if(!withFilm&&elapsed>1130&&!announced){announced=true;scene.querySelector('strong').textContent=(gemEnglish?localWord("All mine!"):'¡Todas para mí!')}
   frameId=requestAnimationFrame(frame)
  }
  frameId=requestAnimationFrame(frame)
 }
 function showFinish(){
  if(questRun){endQuest();return}
+ classicOptions()
  $('game').hidden=true
  $('home').hidden=false
- $('finalPoints').textContent=points.toLocaleString((gemEnglish?"en-US":'es-ES'))+' pts'
- $('player').value=''
- $('saved').textContent=(gemEnglish?"Leave blank to play as Anonymous.":'Sin nombre aparecerás como Anónimo.')
+ $('finalPoints').textContent=points.toLocaleString(uiLanguage)+localWord(' pts')
+ $('player').value=getPlayer(runPlayer)?.name||''
+ record5('classic')
+ $('saved').textContent=(gemEnglish?localWord("Leave blank to play as Anonymous."):'Sin nombre aparecerás como Anónimo.')
  showPanel('finish')
 }
 function saveResult(){
- const name=$('player').value.trim()||(gemEnglish?"Anonymous":'Anónimo')
+ const name=$('player').value.trim()||(gemEnglish?localWord("Anonymous"):'Anónimo')
  const stored=saveScore(name,true)
- $('saved').textContent=stored?(gemEnglish?"✓ Saved as ":'✓ Guardado como ')+name:(gemEnglish?"Saved for this session only.":'Guardado solo durante esta sesión.')
+ $('saved').textContent=stored?(gemEnglish?localWord("✓ Saved as "):'✓ Guardado como ')+name:(gemEnglish?localWord("Saved for this session only."):'Guardado solo durante esta sesión.')
 }
 $('finish').onsubmit=e=>{e.preventDefault();saveResult()}
-$('player').oninput=()=>{$('saved').textContent=(gemEnglish?"Your name will be saved when you leave.":'El nombre se guardará al salir.')}
-$('replay').onclick=()=>{saveResult();reset(startingLevel);$('start').click()}
+$('player').oninput=()=>{$('saved').textContent=(gemEnglish?localWord("Your name will be saved when you leave."):'El nombre se guardará al salir.')}
+$('replay').onclick=()=>{
+  saveResult()
+  if(!window.GemitasHeist||reducedMotion.matches){reset(startingLevel);$('start').click();return}
+  const panel=$('finish')
+  if(panel.inert)return
+  panel.inert=true
+  panel.style.visibility='hidden'
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   panel.inert=false
+   panel.style.visibility=''
+   if(!$('home').hidden&&!panel.hidden){
+    reset(startingLevel);$('start').click()
+   }
+  }))
+ }
 $('returnHome').onclick=()=>{saveResult();showPanel('welcome')}
 function openMenu(){
  if(skipHeist){skipHeist();return}
@@ -5644,9 +6959,11 @@ $('start').onclick=()=>{
  window.scrollTo(0,0)
 }
 function soundLabels(){
- for(const [id,title,on] of [['master',(gemEnglish?"Game sound":'Sonido general'),!muted],['track',(gemEnglish?"Music":'Música'),!musicOff],['effects',(gemEnglish?"Effects":'Efectos'),!effectsOff]]){
+ $('options').querySelector('h2').textContent=gemEnglish?localWord('Sound & effects'):'Sonido y efectos'
+ comboSettings()
+ for(const [id,title,on] of [['master',(gemEnglish?localWord("Game sound"):'Sonido general'),!muted],['track',(gemEnglish?localWord("Music"):'Música'),!musicOff],['effects',(gemEnglish?localWord("Effects"):'Efectos'),!effectsOff]]){
   const status=document.createElement('span')
-  status.textContent=on?(gemEnglish?"Yes":'Sí'):'No'
+  status.textContent=on?(gemEnglish?localWord("Yes"):'Sí'):'No'
   $(id).replaceChildren(title,status)
   $(id).setAttribute('aria-pressed',String(on))
  }
@@ -5654,18 +6971,18 @@ function soundLabels(){
 $('settings').onclick=()=>{soundLabels();showPanel('options')}
 $('help').onclick=()=>{
  $('guide').classList.remove('albumOnly')
- $('guideTitle').textContent=(gemEnglish?"How to play":'Cómo jugar')
+ $('guideTitle').textContent=(gemEnglish?localWord("How to play"):'Cómo jugar')
  showPanel('guide')
 }
 function updateListen(){
- $('listen').textContent=listening?(gemEnglish?"Ⅱ Pause music":'Ⅱ Pausar música'):(gemEnglish?"▶ Play music":'▶ Escuchar música')
+ $('listen').textContent=listening?(gemEnglish?localWord("Ⅱ Pause music"):'Ⅱ Pausar música'):(gemEnglish?localWord("▶ Play music"):'▶ Escuchar música')
 }
 function selectTrack(index){
  previewIndex=index
- $('playLevel').textContent=(gemEnglish?"▶ Start at level ":'▶ Jugar desde el nivel ')+(index+1)
+ $('playLevel').textContent=(gemEnglish?localWord("▶ Start at level "):'▶ Jugar desde el nivel ')+(index+1)
  const id=themes[index].scene
  showScene(id)
- const image=$(id).cloneNode(true)
+ const image=copyScene($(id))
  image.removeAttribute('id')
  image.setAttribute('class','living')
  image.querySelectorAll('defs').forEach(node=>node.remove())
@@ -5673,7 +6990,7 @@ function selectTrack(index){
  image.setAttribute('height',540)
  $('landscape').style.backgroundImage=getComputedStyle(id==='sky'?document.body:$(id)).backgroundImage
  $('landscape').replaceChildren(image)
- $('trackName').textContent=(gemEnglish?"Level ":'Nivel ')+(index+1)+' · '+names[index]
+ $('trackName').textContent=(gemEnglish?localWord("Level "):'Nivel ')+(index+1)+' · '+names[index]
  Array.from($('levelList').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===index)))
  stopMusic()
  step=0
@@ -5684,7 +7001,7 @@ $('playLevel').onclick=async()=>{
  const selected=previewIndex+1
  const mode=galleryMode.querySelector('input:checked').value
  if(selected>highestLevel[mode])return
- if(state==='paused'&&!await gemConfirm((gemEnglish?"End the paused game and start at level ":'¿Terminar la partida en pausa y empezar desde el nivel ')+selected+(gemEnglish?" with zero points?":' con cero puntos?')))return
+ if(state==='paused'&&!await gemConfirm((gemEnglish?localWord("End the paused game and start at level "):'¿Terminar la partida en pausa y empezar desde el nivel ')+selected+(gemEnglish?localWord(" with zero points?"):' con cero puntos?')))return
  questRun=null
  setDifficulty(mode)
  showPanel('welcome')
@@ -5702,8 +7019,9 @@ function renderLevels(preserve=false){
  const selectedMode=galleryMode.querySelector('input:checked')
  const count=Math.min(themes.length,highestLevel[selectedMode.value])
  const modeName=selectedMode.parentElement.textContent
- $('unlocked').textContent=modeName+' · '+count+(gemEnglish?" of ":' de ')+themes.length+(gemEnglish?" unlocked":' desbloqueados')
- $('unlockInfo').textContent=count===themes.length?(gemEnglish?"All scenes unlocked!":'¡Has desbloqueado todos los escenarios!'):(gemEnglish?"Earn ":'Consigue ')+levelSize+(gemEnglish?" points from level ":' puntos desde el nivel ')+count+(gemEnglish?" to unlock level ":' para desbloquear el nivel ')+(count+1)+'.'
+ $('unlocked').textContent=modeName+' · '+count+(gemEnglish?localWord(" of "):' de ')+themes.length+(gemEnglish?localWord(" unlocked"):' desbloqueados')
+ $('unlockInfo').textContent=count===themes.length?(gemEnglish?localWord("All scenes unlocked!"):'¡Has desbloqueado todos los escenarios!'):(gemEnglish?localWord("Earn "):'Consigue ')+levelSize+(gemEnglish?localWord(" points from level "):' puntos desde el nivel ')+count+(gemEnglish?localWord(" to unlock level "):' para desbloquear el nivel ')+(count+1)+'.'
+ if(localPages[uiLanguage]&&count<themes.length)$('unlockInfo').textContent=localWord('Level goal').replace('{n}',levelSize).replace('{a}',count).replace('{b}',count+1)
  const list=$('levelList')
  if(preserve&&list.querySelectorAll('button:enabled').length===count)return
  const focusIndex=Array.from(list.children).indexOf(document.activeElement)
@@ -5712,8 +7030,8 @@ function renderLevels(preserve=false){
   const btn=document.createElement('button')
   btn.disabled=i>=count
   btn.textContent=(btn.disabled?'🔒':'')+(i+1)
-  btn.title=btn.disabled?(gemEnglish?"Complete level ":'Completa el nivel ')+i:name
-  btn.setAttribute('aria-label',(gemEnglish?"Level ":'Nivel ')+(i+1)+', '+btn.title)
+  btn.title=btn.disabled?(gemEnglish?localWord("Complete level "):'Completa el nivel ')+i:name
+  btn.setAttribute('aria-label',(gemEnglish?localWord("Level "):'Nivel ')+(i+1)+', '+btn.title)
   btn.onclick=()=>selectTrack(i)
   $('levelList').append(btn)
  })
@@ -5725,7 +7043,7 @@ function renderLevels(preserve=false){
 $('listen').onclick=()=>{
  if(!listening){
   enableAudio(true)
-  if(!volume){$('listen').textContent=(gemEnglish?"Audio unavailable":'Audio no disponible');return}
+  if(!volume){$('listen').textContent=(gemEnglish?localWord("Audio unavailable"):'Audio no disponible');return}
  }
  listening=!listening
  syncMusic()
@@ -5769,6 +7087,7 @@ function syncPowerAnimation(){
  }
  // Redibuja únicamente las casillas especiales entre movimientos.
  function frame(now){
+  if(document.hidden||(!guideOpen&&($('game').hidden||state!=='running'))){powerFrame=null;return}
   if(now-lastPowerPaint>=32){
    lastPowerPaint=now
    if(guideOpen)drawGuideIcons()
@@ -5798,12 +7117,12 @@ function renderRanking(){
  const {scores,lastResult}=rankings[$('rankMode').value]
  const list=$('ranking')
  $('lastResult').hidden=!lastResult||scores.some(s=>s.id===lastResult.id)
- if(!$('lastResult').hidden)$('lastResult').textContent=(gemEnglish?"Last game · ":'Última partida · ')+lastResult.name+' · '+lastResult.points+' pts'
+ if(!$('lastResult').hidden)$('lastResult').textContent=(gemEnglish?localWord("Last game · "):'Última partida · ')+lastResult.name+' · '+lastResult.points+localWord(' pts')
  list.replaceChildren()
  if(!scores.length){
   const empty=document.createElement('li')
   empty.className='emptyScores'
-  empty.textContent=(gemEnglish?"No scores yet. Save your score after a game.":'Aún no hay puntuaciones. Guarda tu resultado al terminar una partida.')
+  empty.textContent=(gemEnglish?localWord("No scores yet. Save your score after a game."):'Aún no hay puntuaciones. Guarda tu resultado al terminar una partida.')
   list.append(empty)
  }
  scores.slice(0,5).forEach(({points,name},i)=>{
@@ -5811,13 +7130,14 @@ function renderRanking(){
   const player=document.createElement('span')
   const place=document.createElement('strong')
   place.textContent=i+1
-  player.textContent=name||(gemEnglish?"Anonymous":'Anónimo')
-  value.textContent=points.toLocaleString((gemEnglish?"en-US":'es-ES'))+' pts'
+  player.textContent=name||(gemEnglish?localWord("Anonymous"):'Anónimo')
+  value.textContent=points.toLocaleString(uiLanguage)+localWord(' pts')
   li.append(place,player,value);list.append(li)
  })
 }
 $('rankMode').onchange=renderRanking
 $('scores').onclick=()=>{
+ clubLabels()
  $('rankMode').value=difficulty
  renderRanking()
  showPanel('records')
@@ -5827,7 +7147,7 @@ const menuOrigins={vault:'vaultButton',options:'settings',quest:'adventure',shop
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{
  const origin=menuOrigins[b.closest('.card').id]
  showPanel('welcome')
- if(origin)$(origin).focus()
+ if(origin)($(origin).closest('#preferences')?$('preferencesButton'):$(origin)).focus({preventScroll:true})
 })
 // Una pulsación pertenece a una sola pieza, incluso si se mantiene al tocar fondo.
 let press=null,drag=null
@@ -5923,6 +7243,7 @@ $('catchCoco').onpointerdown=e=>{
 $('catchCoco').onclick=e=>{if(e.detail===0)catchFromControl()}
 
 document.addEventListener('keydown',e=>{
+ if(e.key===' '&&e.repeat&&$('heistMovie').open){e.preventDefault();return}
  if(document.querySelector('dialog[open]'))return
  if(e.ctrlKey||e.altKey||e.metaKey)return
  if(!$('home').hidden){
@@ -5954,26 +7275,136 @@ document.addEventListener('keydown',e=>{
 // el paso lógico que falta, nunca el tablero a medio borrar.
 const sessionKey='gemita.run.v1:'+location.pathname
 let pendingStep=null
+// The Android process can be killed without pagehide. Persist synchronously.
+// A tab keeps its own last commit; only a matching revision can replace the disk slot.
+const previousRunKey=sessionKey+'.previous', tabRunKey=sessionKey+'.tab'
+let diskRevision=null, tabRevision=null, savingBlocked=false, restoringRun=false
+// Reserve the shared slot for the lifetime of the first page. Other tabs can
+// still play with their own mirror. Older WebViews use revision checks.
+let secondaryRun=false
+if(navigator.locks?.request){
+ navigator.locks.request(sessionKey,{ifAvailable:true},lock=>{
+  secondaryRun=!lock
+  if(lock)return new Promise(release=>window.addEventListener('pagehide',()=>{secondaryRun=true;release()},{once:true}))
+ }).catch(()=>{})
+}
+function runNotice(es,en){
+ $('saveNotice').textContent=gemEnglish?localWord(en):es
+ $('saveNotice').hidden=false
+}
+function readTabRun(){
+ try{return sessionStorage.getItem(tabRunKey)}catch{return null}
+}
+function mirrorRun(raw){
+ try{
+  if(raw===null)sessionStorage.removeItem(tabRunKey)
+  else sessionStorage.setItem(tabRunKey,raw)
+  return true
+ }catch{return false}
+}
 function discardRun(){
  pendingStep=null
- try{sessionStorage.removeItem(sessionKey)}catch{}
-}
-function checkpoint(phase='fall'){
- const mission=questRun&&{...questRun,m:questRun.m.index,types:[...questRun.types]}
+ if(restoringRun||savingBlocked)return
  try{
-  sessionStorage.setItem(sessionKey,JSON.stringify({
-   phase,mission,runId,difficulty,startingLevel,points,grid,owners,specials,serial,
-   piece,queue,held,holdUsed,lockResets,bag,untilSpecial,untilStone,untilRaid,chain,piecesSeen
-  }))
- }catch{
-  discardRun()
-  progressWarning()
- }
+  if(!secondaryRun&&tabRevision!==null&&localStorage.getItem(sessionKey)===tabRevision){
+   // Remove the fallback first. A completed attempt must not be resurrected.
+   localStorage.removeItem(previousRunKey)
+   localStorage.removeItem(sessionKey)
+   diskRevision=null
+  }
+  mirrorRun(null)
+  tabRevision=null
+ }catch{progressWarning()}
+}
+function checkpoint(phase){
+ if(restoringRun)return
+ if(savingBlocked){progressWarning();return}
+ try{
+  const raw=runSnapshot(phase)
+  if(raw===tabRevision)return
+  const current=localStorage.getItem(sessionKey)
+  decodeRun(raw)
+  if(secondaryRun||(current!==null&&current!==diskRevision)){
+   // Another activity committed first. Don't replace its recovery point.
+   if(!mirrorRun(raw))throw Error('tab storage')
+   tabRevision=raw
+   runNotice('Otra sesión está activa. Este intento solo se guarda en esta pestaña.','Another session is active. This run is saved only in this tab.')
+   return
+  }
+  if(current!==null&&current===tabRevision){
+   localStorage.setItem(previousRunKey,current)
+  }else if(current===null||current===diskRevision){
+   localStorage.setItem(previousRunKey,raw)
+  }
+  localStorage.setItem(sessionKey,raw)
+  if(localStorage.getItem(sessionKey)!==raw)throw Error('concurrent write')
+  diskRevision=tabRevision=raw
+  if(!mirrorRun(raw)&&readTabRun()!==null)progressWarning()
+ }catch{progressWarning()}
 }
 function restoreRun(){
+ restoringRun=true
  try{
-  const raw=sessionStorage.getItem(sessionKey)
-  if(!raw)return
+  const disk=localStorage.getItem(sessionKey)
+  const tab=readTabRun()
+  const previous=localStorage.getItem(previousRunKey)
+  diskRevision=disk
+  const candidates=[...new Set([tab,disk,previous].filter(x=>x!==null))]
+  if(!candidates.length)return
+  let valid=null,damaged=false
+  for(const raw of candidates){
+   try{
+    const parsed=JSON.parse(raw)
+    if(parsed?.format!=null&&parsed.format!==2){
+     savingBlocked=true
+     runNotice('Partida de otra versión protegida. Actualiza el juego para continuar.','Save from another version protected. Update the game to continue.')
+     return
+    }
+    const value=decodeRun(recoveredSession(raw))
+    if(!valid)valid={raw,value}
+   }catch{
+    if(raw===disk){
+     damaged=true
+     // Preserve the exact bytes before replacing an unreadable primary.
+     const key=sessionKey+'.damaged'
+     if(localStorage.getItem(key)===null)localStorage.setItem(key,raw)
+     if(localStorage.getItem(key)!==raw)savingBlocked=true
+    }
+   }
+  }
+  if(!valid){
+   if(savingBlocked)throw Error('invalid checkpoint')
+   mirrorRun(null)
+   runNotice('No se pudo recuperar el intento. Se conserva el original dañado.','Could not restore this run. The damaged original was preserved.')
+   return
+  }
+  if(damaged&&!secondaryRun&&!savingBlocked&&localStorage.getItem(sessionKey)===disk){
+   localStorage.setItem(sessionKey,valid.raw)
+   diskRevision=valid.raw
+  }
+  tabRevision=valid.raw
+  if(valid.raw!==diskRevision)diskRevision=null
+  applyRun(valid.value)
+  mirrorRun(valid.raw)
+  if(damaged)runNotice('Se ha recuperado una copia de la partida.','A backup of your game was restored.')
+  if(savingBlocked)progressWarning()
+ }catch{
+  savingBlocked=true
+  questRun=null
+  reset()
+  runNotice('No se pudo leer la partida. Se conserva el original. Evita iniciar otra partida.','Could not read the save. The original is protected. Avoid starting another run.')
+  $('progressWarning').hidden=false
+ }finally{restoringRun=false}
+}
+
+function runSnapshot(phase='fall'){
+ const mission=questRun&&{...questRun,m:questRun.m.index,types:[...questRun.types]}
+ return JSON.stringify({
+   format:2,phase,mission,firstClassic,coachRun,gameBinding,runPlayer,comboDate,comboDrop,runId,difficulty,startingLevel,points,grid,owners,specials,serial,
+   piece,queue,held,holdUsed,lockResets,bag,untilSpecial,untilStone,untilRaid,chain,piecesSeen
+  })
+}
+function decodeRun(raw){
   const s=JSON.parse(raw),q=s.mission
   const board=(b,valid)=>Array.isArray(b)&&b.length===14&&b.every(row=>Array.isArray(row)&&row.length===8&&row.every(valid))
   const natural=x=>Number.isSafeInteger(x)&&x>=0
@@ -5992,9 +7423,16 @@ function restoreRun(){
      (s.phase==='fall'?(!valid(s.piece)||!s.piece.cells.every(([x,y])=>s.grid[s.piece.y+y]?.[s.piece.x+x]===null)):s.piece!==null)||
      (q!==null&&(!natural(q.m)||!missions[q.m]||!natural(q.used)||!natural(q.value)||
       !Array.isArray(q.types)||!Array.isArray(q.powerCounts)||q.powerCounts.length!==3||
-      !q.powerCounts.every(natural)||!natural(q.removed)||!natural(q.powerIndex)||q.m+1!==s.startingLevel)))throw Error((gemEnglish?"Incomplete game":'Partida incompleta'))
+      !q.powerCounts.every(natural)||!natural(q.removed)||!natural(q.powerIndex)||q.m+1!==s.startingLevel)))throw Error((gemEnglish?localWord("Incomplete game"):'Partida incompleta'))
+  return s
+}
+function applyRun(s){
+  const q=s.mission
   ;({runId,difficulty,startingLevel,points,grid,owners,specials,serial,piece,queue,held,
      holdUsed,lockResets,bag,untilSpecial,untilStone,untilRaid,chain,piecesSeen}=s)
+  firstClassic=!q&&s.firstClassic===true;coachRun=!q&&s.coachRun===true;gameBinding=s.gameBinding||null;runPlayer=getPlayer(s.runPlayer)?.id||''
+  comboDrop=Number.isSafeInteger(s.comboDrop)?s.comboDrop:s.serial
+  comboDate=Number.isSafeInteger(s.comboDate)?s.comboDate:0
   next=queue[0]
   lastNext=next
   questRun=q&&{...q,m:missions[q.m],types:new Set(q.types)}
@@ -6003,7 +7441,13 @@ function restoreRun(){
    const [target,limit,two,three]=originalGoals[q.m]
    const key=q.m===7?'combo':[16,27].includes(q.m)?'cascades':questRun.m.key
    const label=key==='combo'?'Combo':key==='cascades'?'Combos':questRun.m.label
-   questRun.m={...questRun.m,key,label,target,limit,two,three,minScore:0,goal:(gemEnglish?"Previous goal · ":'Objetivo del intento anterior · ')+label+' '+target}
+   questRun.m={...questRun.m,key,label,target,limit,two,three,minScore:0,goal:(gemEnglish?localWord("Previous goal · "):'Objetivo del intento anterior · ')+label+' '+target}
+  }
+  if(q?.lit){
+   questRun.m=lightMission(q.m)
+   const targets=lightPlans[islandOf(q.m)].targets
+   questRun.lit=targets.filter(id=>Array.isArray(q.lit)&&q.lit.includes(id))
+   questRun.value=questRun.lit.length
   }
   selectedQuest=q?.m??0
   pendingStep=s.phase==='fall'?null:s.phase
@@ -6012,16 +7456,22 @@ function restoreRun(){
   changeTheme()
   draw()
   showPanel('welcome')
- }catch{
-  discardRun()
-  $('saveNotice').textContent=(gemEnglish?"Could not restore this tab’s game.":'No se pudo recuperar el intento de esta pestaña.')
-  $('saveNotice').hidden=false
-  questRun=null
-  reset()
- }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='running')toggle();syncMusic()})
 reset()
+// The original portal edition kept an unversioned checkpoint in this tab.
+;(()=>{
+ try{
+  const raw=sessionStorage.getItem(sessionKey)
+  if(!raw||readTabRun()!==null||localStorage.getItem(sessionKey)!==null||localStorage.getItem(previousRunKey)!==null)return
+  const old=decodeRun(raw)
+  if(old.format!=null)return
+  if(!mirrorRun(raw)||readTabRun()!==raw)throw Error('mirror')
+  sessionStorage.setItem(sessionKey+'.legacy',raw)
+  if(sessionStorage.getItem(sessionKey+'.legacy')===raw)sessionStorage.removeItem(sessionKey)
+ }catch{progressWarning()}
+})()
+
 restoreRun()
 refreshDaily()
 const crown=$('crown').getContext('2d')
@@ -6037,3 +7487,977 @@ const crown=$('crown').getContext('2d')
 updateBest()
 
 
+
+;{
+const hello=$('helloCoco'),introFilm=$('introFilm'),logo=$('brand').querySelector('h1')
+let introTimer,introRun=0
+function endIntro(){
+ ++introRun
+ introFilm.onplaying=introFilm.onended=introFilm.onerror=null
+ introFilm.classList.remove('hasFrame')
+ clearTimeout(introTimer)
+ releaseMovie(introFilm)
+ if(hello.open)hello.close()
+}
+function runIntro(){
+ if(hello.open||$('welcome').hidden||$('home').hidden)return
+ if(!hello.querySelector('canvas')){
+  for(const [x,y,k] of [[10,18,1],[19,49,0],[7,74,3],[84,12,4],[91,41,2],[79,71,1]]){
+   const el=document.createElement('canvas')
+   el.width=el.height=100
+   el.style.cssText='left:'+x+'%;top:'+y+'%;animation-delay:-'+k*.35+'s'
+   el.setAttribute('aria-hidden','true')
+   paintSkin(el.getContext('2d'),0,0,k,'classic')
+   hello.prepend(el)
+  }
+ }
+ const token=++introRun
+ hello.showModal()
+ const current=()=>token===introRun&&hello.open
+ const finish=()=>{if(current())endIntro()}
+ const visible=()=>{
+  if(!current())return
+  introFilm.classList.add('hasFrame')
+  try{sessionStorage.setItem('gemita.hello.v1','1')}catch{}
+ }
+ introFilm.onended=finish
+ introFilm.onerror=finish
+ introFilm.onplaying=()=>{
+  if(!current())return
+  if(introFilm.requestVideoFrameCallback)introFilm.requestVideoFrameCallback(visible)
+  else requestAnimationFrame(()=>{if(introFilm.readyState>=2)visible()})
+ }
+ prepareMovie(introFilm)
+ introFilm.muted=true
+ introFilm.currentTime=0
+ introTimer=setTimeout(finish,8500)
+ try{introFilm.play().catch(finish)}catch{finish()}
+}
+$('enterGemita').onclick=endIntro
+hello.oncancel=endIntro
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&hello.open)endIntro()})
+logo.tabIndex=0
+logo.title=gemEnglish?localWord('Replay Coco’s welcome'):'Repetir bienvenida de Coco'
+logo.setAttribute('role','button')
+logo.setAttribute('aria-label',logo.title)
+logo.onclick=runIntro
+logo.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();runIntro()}}
+if(state!=='paused'&&!reducedMotion.matches&&!document.hidden){
+ let seen=false
+ try{seen=sessionStorage.getItem('gemita.hello.v1')==='1'}catch{}
+ if(!seen){
+  runIntro()
+ }
+}
+
+}
+;{
+const prefs=$('preferences'),gear=$('preferencesButton'),picker=$('gemLang'),choices=$('languageChoices')
+const labels=[[["missions","0","name"],"El primer rastro","The first trail"],[["missions","0","goal"],"Completa 2 filas de cualquier color.","Complete 2 rows of any color."],[["missions","0","label"],"Filas","Rows"],[["missions","1","name"],"La bolsa perdida","The lost bag"],[["missions","1","goal"],"Elimina 32 gemas de cualquier color.","Clear 32 gems of any color."],[["missions","1","label"],"Gemas","Gems"],[["missions","2","name"],"Huellas de color","Color tracks"],[["missions","2","goal"],"Forma 2 líneas de 3 o más gemas del mismo color.","Make 2 lines of 3 or more gems of one color."],[["missions","2","label"],"Líneas de color","Color matches"],[["missions","3","name"],"¡Quietecita, Coco!","Stay, Coco!"],[["missions","3","goal"],"Atrapa a Coco 2 veces antes de que robe. Usa F o toca a Coco.","Catch Coco twice before she steals. Press F or tap her."],[["missions","3","label"],"Capturas","Catches"],[["missions","4","name"],"El destello","The flash"],[["missions","4","goal"],"Activa una gema especial al completar una fila o línea de color.","Activate a special gem in a full row or color match."],[["missions","4","label"],"Poderes","Powers"],[["missions","5","name"],"La puerta de piedra","Stone gate"],[["missions","5","goal"],"Rompe una piedra completando su fila dos veces.","Break a stone by filling its row twice."],[["missions","5","label"],"Piedras","Stones"],[["missions","6","name"],"El gran botín","The big haul"],[["missions","6","goal"],"Consigue 600 puntos. Las capturas de Coco también suman.","Score 600 points. Catching Coco counts too."],[["missions","6","label"],"Puntos","Score"],[["missions","7","name"],"La reacción en cadena","Chain reaction"],[["missions","7","goal"],"Suma 2 chispas. Un combo ×2 vale 2 y eliminar dos filas a la vez vale 1.","Earn 2 sparks. A ×2 combo earns 2 and a double row earns 1."],[["missions","7","label"],"Chispas","Sparks"],[["missions","8","name"],"La cámara secreta","The secret vault"],[["missions","8","goal"],"Activa 2 gemas especiales en una misma partida.","Activate 2 special gems in one run."],[["missions","8","label"],"Poderes","Powers"],[["missions","9","name"],"Recupera el rubí","Recover the ruby"],[["missions","9","goal"],"Elimina la gema roja con corona, bajo las piedras. Coco no puede robarla. Alcanza también 400 puntos.","Clear the crowned red gem under the stones. Coco cannot steal it. Also score 400 points."],[["missions","9","label"],"Rubí","Ruby"],[["missions","10","name"],"El paso helado","Ice pass"],[["missions","10","goal"],"Completa 6 filas antes de que se cierre el paso.","Complete 6 rows before the pass closes."],[["missions","10","label"],"Filas","Rows"],[["missions","11","name"],"Luces del norte","Northern lights"],[["missions","11","goal"],"Forma 4 líneas de color con gemas de piezas diferentes.","Make 4 color matches with gems from different pieces."],[["missions","11","label"],"Líneas","Lines"],[["missions","12","name"],"Tras las huellas","On the trail"],[["missions","12","goal"],"Pilla a Coco 3 veces antes de que se lleve las gemas.","Catch Coco 3 times before she gets away."],[["missions","12","label"],"Capturas","Catches"],[["missions","13","name"],"La muralla de hielo","Ice wall"],[["missions","13","goal"],"Rompe las 2 piedras de la base o las que caigan después. Cada piedra necesita dos filas.","Break the 2 bottom stones or new ones. Each needs two rows."],[["missions","13","label"],"Piedras","Stones"],[["missions","14","name"],"Doble marea","Double tide"],[["missions","14","goal"],"Completa dos filas a la vez. No cuentan dos eliminaciones sucesivas.","Clear two rows at once. Consecutive clears do not count."],[["missions","14","label"],"Doble","Double"],[["missions","15","name"],"El prisma polar","Polar prism"],[["missions","15","goal"],"Activa los tres tipos de gema especial. Aparecen por turnos.","Activate all three special types. They appear in turn."],[["missions","15","label"],"Tipos","Types"],[["missions","16","name"],"Avalancha","Avalanche"],[["missions","16","goal"],"Suma 3 chispas. Cada combo ×2 da 2 y cada eliminación doble de filas da 1.","Earn 3 sparks. A ×2 combo earns 2 and a double row earns 1."],[["missions","16","label"],"Chispas","Sparks"],[["missions","17","name"],"La bóveda boreal","Northern vault"],[["missions","17","goal"],"Suma 1050 puntos. Pillar a Coco también cuenta.","Score 1,050 points. Catching Coco counts too."],[["missions","17","label"],"Puntos","Score"],[["missions","18","name"],"La gran fractura","The great fracture"],[["missions","18","goal"],"Elimina 16 gemas en una jugada. Usa poderes o reacciones en cadena.","Clear 16 gems in one move using powers or chains."],[["missions","18","label"],"Máximo","Best"],[["missions","19","name"],"El corazón de Aurora","Heart of Aurora"],[["missions","19","goal"],"Recupera las 3 gemas con corona bajo la barrera de piedra. Coco no puede robarlas. Alcanza también 650 puntos.","Recover 3 crowned gems under the stone barrier. Coco cannot steal them. Also score 650 points."],[["missions","19","label"],"Coronas","Crowns"],[["missions","20","name"],"Orilla ardiente","Burning shore"],[["missions","20","goal"],"Completa 8 filas de cualquier color.","Complete 8 rows of any color."],[["missions","20","label"],"Filas","Rows"],[["missions","21","name"],"Cenizas de colores","Colorful ashes"],[["missions","21","goal"],"Forma líneas de 3 o más gemas iguales. Usa al menos 4 colores distintos.","Match at least 3 identical gems at a time. Use 4 different colors."],[["missions","21","label"],"Colores","Colors"],[["missions","22","name"],"La cantera negra","Black quarry"],[["missions","22","goal"],"Rompe 4 piedras. Las de la base se agrietan al completar su fila por primera vez.","Break 4 stones. Filling a row cracks its stones the first time."],[["missions","22","label"],"Piedras","Stones"],[["missions","23","name"],"Huellas en la ceniza","Tracks in the ashes"],[["missions","23","goal"],"Atrapa a Coco 4 veces antes de que escape con una gema.","Catch Coco 4 times before she escapes with a gem."],[["missions","23","label"],"Capturas","Catches"],[["missions","24","name"],"Fusión de magma","Magma fusion"],[["missions","24","goal"],"Activa dos poderes a la vez en la misma eliminación. Puedes usar dos filas simultáneas.","Activate two powers in one clear. You can use two simultaneous rows."],[["missions","24","label"],"Fusión","Fusion"],[["missions","25","name"],"La falla doble","Double fault"],[["missions","25","goal"],"Completa al menos dos filas a la vez en dos jugadas diferentes.","Clear at least two rows at once on two different moves."],[["missions","25","label"],"Dobles","Doubles"],[["missions","26","name"],"Ríos de fuego","Rivers of fire"],[["missions","26","goal"],"Activa 5 gemas especiales formando líneas. Aparece una cada 4 piezas.","Activate 5 special gems in lines. One appears every 4 pieces."],[["missions","26","label"],"Poderes","Powers"],[["missions","27","name"],"Erupción en cadena","Chain eruption"],[["missions","27","goal"],"Suma 4 chispas. Cada combo ×2 da 2 y cada eliminación doble de filas da 1.","Earn 4 sparks. A ×2 combo earns 2 and a double row earns 1."],[["missions","27","label"],"Chispas","Sparks"],[["missions","28","name"],"La cámara del volcán","Volcano vault"],[["missions","28","goal"],"Reúne 1500 puntos. Las capturas, los poderes y los combos también cuentan.","Score 1,500 points. Catches, powers and combos all count."],[["missions","28","label"],"Puntos","Score"],[["missions","29","name"],"El corazón de Brasa","Heart of Ember"],[["missions","29","goal"],"Rescata las 5 gemas coronadas de las dos capas inferiores. Completa filas o usa poderes para llegar hasta ellas. Alcanza también 950 puntos.","Rescue 5 crowned gems from the bottom two layers using rows or powers. Also score 950 points."],[["missions","29","label"],"Coronas","Crowns"],[["missions","30","name"],"La senda de las ceibas","Kapok trail"],[["missions","30","goal"],"Completa 10 filas de cualquier color.","Complete 10 rows of any color."],[["missions","30","label"],"Filas","Rows"],[["missions","31","name"],"Lianas de colores","Color vines"],[["missions","31","goal"],"Forma dos líneas de al menos 5 gemas del mismo color. También cuentan las diagonales.","Make two matches of at least 5 gems of one color. Diagonals count too."],[["missions","31","label"],"Líneas largas","Long lines"],[["missions","32","name"],"Raíces de piedra","Stone roots"],[["missions","32","goal"],"Rompe 5 piedras. Completa dos veces la fila que las contiene. Alcanza también 600 puntos.","Break 5 stones by filling their rows twice. Also score 600 points."],[["missions","32","label"],"Piedras","Stones"],[["missions","33","name"],"La ladrona de la jungla","Jungle thief"],[["missions","33","goal"],"Atrapa a Coco 5 veces. Se asoma por primera vez tras colocar 5 piezas.","Catch Coco 5 times. She first appears after 5 pieces."],[["missions","33","label"],"Capturas","Catches"],[["missions","34","name"],"El ritual de las flores","Flower ritual"],[["missions","34","goal"],"Activa dos veces cada poder. Cruz, explosión y color aparecen por turnos.","Activate each power twice. Cross, Blast and Color appear in turn."],[["missions","34","label"],"Poderes","Powers"],[["missions","35","name"],"La gran cascada","The great waterfall"],[["missions","35","goal"],"Completa 3 filas a la vez. Reserva una barra y gírala para llenar el hueco derecho. Alcanza también 900 puntos.","Complete 3 rows at once. Hold a bar and rotate it to fill the gap on the right. Also score 900 points."],[["missions","36","name"],"Flores gemelas","Twin flowers"],[["missions","36","goal"],"En dos jugadas diferentes, activa al menos dos poderes en la misma eliminación.","Activate at least two powers in the same clear on two separate moves."],[["missions","36","label"],"Fusiones","Fusions"],[["missions","37","name"],"La estampida","Stampede"],[["missions","37","goal"],"Elimina 20 gemas en una jugada. Aprovecha las explosiones y los combos.","Clear 20 gems in one move using blasts and combos."],[["missions","37","label"],"Máximo","Best"],[["missions","38","name"],"El templo perdido","Lost temple"],[["missions","38","goal"],"Consigue 1800 puntos antes de agotar las piezas.","Score 1,800 points before running out of pieces."],[["missions","38","label"],"Puntos","Score"],[["missions","39","name"],"Las siete esmeraldas","Seven emeralds"],[["missions","39","goal"],"Rescata las 7 gemas verdes coronadas entre las raíces del templo. Usa filas, líneas de color o poderes. Alcanza también 1250 puntos.","Rescue the 7 crowned green gems among the roots using rows, matches or powers. Also score 1250 points."],[["missions","39","label"],"Coronas","Crowns"],[["looks","0","1"],"Sin accesorio","No accessory"],[["looks","1","1"],"Lazo fresa","Strawberry bow"],[["looks","2","1"],"Pañuelo marino","Sailor scarf"],[["looks","3","1"],"Flor de miel","Honey flower"],[["looks","4","1"],"Sombrero violeta","Violet hat"],[["looks","5","1"],"Corona de rubí","Ruby crown"],[["looks","6","1"],"Estrella polar","North Star"],[["looks","7","1"],"Bufanda de nieve","Snow scarf"],[["looks","8","1"],"Gafas de esquí","Ski goggles"],[["looks","9","1"],"Gorro de aurora","Aurora beanie"],[["looks","10","1"],"Diadema de cristal","Crystal headband"],[["looks","11","1"],"Lazo de lava","Lava bow"],[["looks","12","1"],"Collar de obsidiana","Obsidian collar"],[["looks","13","1"],"Casco de minera","Miner’s helmet"],[["looks","14","1"],"Cresta de fénix","Phoenix crest"],[["looks","15","1"],"Corona de magma","Magma crown"],[["looks","16","1"],"Flor de hibisco","Hibiscus"],[["looks","17","1"],"Pañuelo de jaguar","Jaguar scarf"],[["looks","18","1"],"Sombrero de exploradora","Explorer hat"],[["looks","19","1"],"Plumas de guacamayo","Macaw feathers"],[["looks","20","1"],"Corona de jade","Jade crown"],[["looks","21","1"],"Lazo de luna","Moon bow"],[["looks","22","1"],"Sol de la suerte","Lucky sun"],[["looks","23","1"],"Bandana celeste","Sky bandana"],[["looks","24","1"],"Tiara de la racha","Streak tiara"],[["looks","25","1"],"Gafas estelares","Star glasses"],[["looks","26","1"],"Lazo de menta","Mint bow"],[["looks","27","1"],"Capitana Coco","Captain Coco"],[["looks","28","1"],"Halo de Saturno","Saturn halo"],[["looks","29","1"],"Lazo de rubí","Ruby bow"],[["looks","30","1"],"Tiara boreal","Aurora tiara"],[["looks","31","1"],"Penacho de brasas","Ember plume"],[["looks","32","1"],"Flor de jade","Jade flower"],[["catalog","coco","0","name"],"Sin accesorio","No accessory"],[["catalog","coco","1","name"],"Lazo de menta","Mint bow"],[["catalog","coco","2","name"],"Capitana Coco","Captain Coco"],[["catalog","coco","3","name"],"Halo de Saturno","Saturn halo"],[["catalog","gem","0","name"],"Clásicas","Classic"],[["catalog","gem","1","name"],"Corazones","Hearts"],[["catalog","gem","2","name"],"Estrellas","Stars"],[["catalog","gem","3","name"],"Perlas de luz","Light pearls"],[["catalog","gem","4","name"],"Prismas solares","Solar Prisms"],[["catalog","board","0","name"],"Según el nivel","Match level"],[["catalog","board","1","name"],"Arrecife","Reef"],[["catalog","board","2","name"],"Vía Láctea","Milky Way"],[["catalog","board","3","name"],"Flor de cerezo","Cherry blossom"],[["catalog","dress","0","name"],"Sin ropa","No clothing"],[["catalog","dress","1","name"],"Vestido de fiesta","Party dress"],[["catalog","dress","2","name"],"Capa de heroína","Hero cape"],[["catalog","dress","3","name"],"Traje marinero","Sailor suit"],[["catalog","dress","4","name"],"Sol de limón","Lemon sun"],[["catalog","dress","5","name"],"Fresa y nata","Strawberries & cream"],[["catalog","dress","6","name"],"Sirena turquesa","Turquoise mermaid"],[["catalog","dress","7","name"],"Reina de medianoche","Midnight queen"],[["catalog","dress","8","name"],"Soberana de las Islas","Queen of the Islands"],[["catalog","dress","9","name"],"Guardiana del Eclipse","Eclipse Guardian"],[["catalog","dress","10","name"],"Equipo veloz","Racing gear"],[["catalog","dress","11","name"],"Exploradora","Explorer"],[["catalog","dress","12","name"],"Ninja de jade","Jade ninja"],[["catalog","dress","13","name"],"Piloto lunar","Lunar pilot"],[["catalog","prop","0","name"],"Sin objeto","No prop"],[["catalog","prop","1","name"],"Bolso de joyas","Jewel bag"],[["catalog","prop","2","name"],"Alas de hada","Fairy wings"],[["catalog","prop","3","name"],"Llave del tesoro","Treasure key"],[["catalog","prop","4","name"],"Poción de suerte","Lucky potion"],[["catalog","prop","5","name"],"Cámara retro","Retro camera"],[["catalog","prop","6","name"],"Cofre pirata","Pirate chest"],[["catalog","prop","7","name"],"Mochila cohete","Rocket pack"],[["catalog","scene","0","name"],"Según el nivel","Match level"],[["catalog","scene","11","name"],"Lago de lotos","Lotus lake"],[["catalog","scene","12","name"],"Castillo de azúcar","Sugar castle"],[["catalog","scene","13","name"],"Gruta de cristal","Crystal cave"],[["catalog","scene","14","name"],"Órbita dorada","Golden orbit"],[["chestRewards","0","name"],"Lazo de rubí","Ruby bow"],[["chestRewards","1","name"],"Tiara boreal","Aurora tiara"],[["chestRewards","2","name"],"Penacho de brasas","Ember plume"],[["chestRewards","3","name"],"Flor de jade","Jade flower"],[["superRules","super_burst","0"],"Sol de magma","Magma sun"],[["superRules","super_cross","0"],"Tempestad","Tempest"],[["superRules","super_color","0"],"Vórtice iris","Rainbow vortex"],[["fusionRules","burst_burst","0"],"Doble estallido","Double blast"],[["fusionRules","burst_burst","2"],"Dos explosiones de 5 × 5, una en cada gema.","Two 5 × 5 blasts, one at each gem."],[["fusionRules","burst_cross","0"],"Cruz gigante","Giant cross"],[["fusionRules","burst_cross","2"],"La Cruz barre tres filas y tres columnas. La Explosiva también estalla.","The Cross clears three rows and columns. The Blast also explodes."],[["fusionRules","cross_cross","0"],"Estrella doble","Twin star"],[["fusionRules","cross_cross","2"],"Cada Cruz dispara también en las dos diagonales.","Each Cross also fires along both diagonals."],[["fusionRules","burst_color","2"],"Cada gema del color de la especial Color provoca una explosión de 3 × 3.","Each gem matching the Color special triggers a 3 × 3 blast."],[["fusionRules","color_cross","0"],"Tormenta de rayos","Lightning storm"],[["fusionRules","color_cross","2"],"Cada gema del color de la especial Color dispara una cruz.","Each gem matching the Color special fires a cross."],[["fusionRules","color_color","0"],"Arcoíris total","Full rainbow"],[["fusionRules","color_color","2"],"Elimina todas las gemas del tablero, de cualquier color.","Clears every gem on the board."],[["powerHints","cross"],"✚ Al formar línea, borra su fila y su columna.","✚ Match to clear its row and column."],[["powerHints","burst"],"✴ Al formar línea, explota en una zona de 3 × 3.","✴ Match to blast a 3 × 3 area."],[["powerHints","color"],"◎ Al formar línea, elimina todas las gemas de su color.","◎ Match to clear all gems of its color."],[["islandNames","0"],"Isla Rubí","Ruby Island"],[["islandNames","1"],"Isla Aurora","Aurora Island"],[["islandNames","2"],"Isla Brasa","Ember Island"],[["islandNames","3"],"Isla Jade","Jade Island"],[["wishes","0"],"¡Quiero esas gemas!","I want those gems!"],[["wishes","1"],"¡Esa es para mí!","That one’s mine!"],[["wishes","2"],"¿Me das una?","Can I have one?"],[["wishes","3"],"¡A por el botín!","Let’s grab the loot!"],[["names","0"],"Mundo de caramelo","Candy world"],[["names","1"],"Fondo marino","Under the sea"],[["names","2"],"Atardecer","Sunset"],[["names","3"],"Ciudad nocturna","City lights"],[["names","4"],"Montañas heladas","Frozen peaks"],[["names","5"],"Bosque encantado","Enchanted forest"],[["names","6"],"Globos en el cielo","Balloons in the sky"],[["names","7"],"Desierto de las pirámides","Pyramid desert"],[["names","8"],"Universo neón","Neon universe"],[["names","9"],"Espacio exterior","Outer space"],[["activationNames","cross"],"¡Rayo en cruz!","Cross beam!"],[["activationNames","burst"],"¡Explosión!","Blast!"],[["activationNames","color"],"¡Barrido de color!","Color sweep!"],[["powerLabels","burst"],"Explosiva","Blast"],[["powerLabels","cross"],"Cruz","Cross"],[["fusionCaption"],"Conjunto exclusivo y gemas<br>Prismas solares desbloqueados","Exclusive outfit and gems<br>Solar Prisms unlocked"]]
+
+function refreshObjectives(){
+ powerLabels.color=localWord("Color")
+ superRules.super_mix[0]=localWord("Eclipse")
+ fusionRules.burst_color[0]=localWord("Supernova")
+ if(localPages[uiLanguage])for(const m of missions){
+  m.goal=localWord('@goal'+(m.index+1))+(m.minScore?' · '+m.minScore+' '+localWord('pts'):'')
+ }
+}
+refreshObjectives()
+if(localPages[uiLanguage])buildDemos()
+function reflectLanguage(){
+ const current=uiLanguage
+ for(const option of choices.children){
+  const active=option.dataset.lang===current
+  option.setAttribute('aria-pressed',String(active))
+  if(active){
+   $('activeLanguage').replaceChildren(...Array.from(option.childNodes,node=>node.cloneNode(true)))
+   $('activeLanguage').lang=current
+  }
+ }
+}
+function expandLanguages(open){
+ choices.hidden=!open
+ picker.setAttribute('aria-expanded',String(open))
+ if(open)choices.querySelector('[aria-pressed=true]').focus()
+ else if(prefs.open)picker.focus()
+}
+function chooseLanguage(lang){
+ const warning=$('languageWarning')
+ try{
+  localStorage.setItem('gemitas.locale',lang)
+  warning.hidden=true
+ }catch{
+  warning.textContent=lang!=='es'?localWord('Language changed for this session only.'):'Idioma cambiado solo para esta sesión.'
+  warning.hidden=false
+ }
+ if(uiLanguage!==lang){
+  uiLanguage=lang
+  try{const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u)}catch{}
+  gemEnglish=lang!=='es'
+  translateInterface()
+  // Keep the same objects referenced by the saved game and the active mission.
+  const data={missions,looks,catalog,chestRewards,superRules,fusionRules,powerHints,islandNames,wishes,names,activationNames,powerLabels,fusionCaption}
+  for(const [keys,es,en] of labels){
+   let target=data
+   for(let i=0;i<keys.length-1;i++)target=target[keys[i]]
+   target[keys[keys.length-1]]=gemEnglish?localWord(en):es
+  }
+  fusionCaption=data.fusionCaption
+  refreshObjectives()
+  const logo=$('brand').querySelector('h1')
+  logo.title=gemEnglish?localWord('Replay Coco’s welcome'):'Repetir bienvenida de Coco'
+  logo.setAttribute('aria-label',logo.title)
+  const original=$('difficulty').querySelectorAll('span')
+  galleryMode.querySelectorAll('span').forEach((el,i)=>el.textContent=original[i].textContent)
+  galleryMode.querySelector('legend').textContent=gemEnglish?localWord('Difficulty'):'Dificultad'
+  if(questRun?.lit)questRun.m=lightMission(questRun.m.index)
+  else if(questRun&&questRun.m!==missions[questRun.m.index]){
+   const m=questRun.m,source=missions[m.index]
+   m.name=source.name
+   m.label=m.key==='combo'?'Combo':m.key==='cascades'?'Combos':source.label
+   m.goal=(gemEnglish?localWord('Previous goal · '):'Objetivo del intento anterior · ')+m.label+' '+m.target
+  }
+  daily=summarizeDays(dayNumber())
+  buildDemos()
+  paintAlbum()
+  const speed=$('albumSpeed')
+  speedBar.setAttribute('aria-label',speed.getAttribute('aria-label'))
+  Array.from(speedBar.children).forEach((btn,i)=>btn.textContent=speed.children[i].textContent)
+  updateSound()
+  syncMusic()
+  soundLabels()
+  showPanel('welcome')
+  window.dispatchEvent(new Event('gem-language'))
+ }
+ reflectLanguage()
+ expandLanguages(false)
+}
+gear.onclick=()=>{prefs.showModal();prefs.scrollTop=0}
+$('closePrefs').onclick=()=>prefs.close()
+picker.onclick=()=>expandLanguages(choices.hidden)
+for(const option of choices.children)option.onclick=()=>chooseLanguage(option.dataset.lang)
+prefs.addEventListener('cancel',e=>{
+ if(!choices.hidden){e.preventDefault();expandLanguages(false)}
+})
+prefs.addEventListener('close',()=>{
+ if(prefs.open)return
+ expandLanguages(false)
+ if(!$('welcome').hidden&&!$('home').hidden)gear.focus({preventScroll:true})
+})
+prefs.addEventListener('click',e=>{
+ if(e.target===prefs){
+  const r=prefs.getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)prefs.close()
+ }
+})
+prefs.querySelector('.quickMenu').addEventListener('click',e=>{
+ if(e.target.closest('button'))prefs.close()
+},true)
+reflectLanguage()
+
+}
+
+;
+// Practice is independent of the live grid, score, timers and Play Games.
+function takeFirstClassic(){
+ if(questRun||startingLevel!==1)return false
+ try{
+  const k='gemita.lesson.firstClassic.v1'
+  if(localStorage.getItem(k)!=='pending')return false
+  localStorage.setItem(k,'started')
+  return true
+ }catch{return false}
+}
+function introPace(){
+ return firstClassic&&!questRun?1+Math.max(0,8-piecesSeen)*.05:1
+}
+function lessonPaid(){
+ try{return localStorage.getItem('gemita.lesson.reward.v1')==='1'}catch{return false}
+}
+function beginCoaching(){
+ if(questRun||!lessonPaid())return false
+ try{
+  const k='gemita.lesson.tips.v1',runs=Number(localStorage.getItem(k)||0)
+  if(!(runs>=0&&runs<3))return false
+  localStorage.setItem(k,String(runs+1))
+  return true
+ }catch{return false}
+}
+function coachTip(){
+ if(firstClassic&&state==='running'&&!questRun&&points<30&&piecesSeen<=2)
+  return gemEnglish?localWord('Goal: 30 pts. Match 3!'):'Objetivo de 30 pts. ¡Alinea 3!'
+ if(!coachRun||state!=='running'||questRun||piecesSeen>10)return ''
+ const en=gemEnglish
+ if(piecesSeen<=2)return en?'Line up 3 matching gems.':'Alinea 3 gemas iguales.'
+ if(piecesSeen<=4)return en?'Fill a row with any colors.':'Completa una fila de cualquier color.'
+ if(piecesSeen<=6)return en?'Hold saves a piece for later.':'Reserva guarda la pieza para luego.'
+ if(piecesSeen<=8)return en?'Line up 4 to make a blast.':'Alinea 4 para crear una explosiva.'
+ return en?'Cascades multiply points!':'¡Las cadenas multiplican los puntos!'
+}
+;(()=>{
+ const dialog=$('lesson'),board=$('lessonBoard'),keys=$('lessonKeys')
+ const text=(es,en)=>gemEnglish?localWord(en):es
+ const seen='gemita.lesson.seen.v1',gift='gemita.lesson.reward.v1'
+ const label=()=>{$('learnCoco').textContent=text('▶ Tutorial con Coco','▶ Learn with Coco')}
+ label()
+ window.addEventListener('gem-language',label)
+ let queued=[]
+ let first=true,route=null,step=0,busy=false,frame=0,token=0,gridDemo,active,once=false
+
+ function returning(){
+  if(state==='paused'||questRun||totalStars()||daily.paws||lessonPaid())return true
+  if(Object.keys(rankings).some(k=>rankings[k].scores.length||rankings[k].lastResult||highestLevel[k]>1))return true
+  try{
+   if(localStorage.getItem(seen)||localStorage.getItem(sessionKey))return true
+   for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i)
+    if(key&&(key.startsWith(dailyPrefix)||key.startsWith(game5)))return true
+   }
+  }catch{}
+  return false
+ }
+ first=!returning()
+ const steps=['turn','right','drop','left','drop']
+ const copy=()=>[
+  [lessonPaid()?text('¡Hola! Soy Coco.','Hi! I’m Coco.'):text('¡Gana 5 huellas!','Earn 5 paw prints!'),text('Pulsa ↻ para girar. Vamos a crear una explosiva y encadenar un combo.','Tap ↻ to rotate the piece. Let’s make a blast gem!')],
+  [text('Busca las rosas','Find the pink gems'),text('Mueve la pieza un paso a la derecha.','Move one space right.')],
+  [text('¡Cuatro en línea!','Four in a row!'),text('Pulsa Soltar. Con 3 iguales las eliminas y con 4 creas una explosiva.','Tap Drop. Match 3 to clear them or 4 to make a blast gem.')],
+  [text('¡Una explosiva!','A blast gem!'),text('Mueve la nueva pieza a la izquierda para unir la rosa con la explosiva y su vecina.','Move left to line up the pink gem with the blast gem and its neighbor.')],
+  [text('Activa la explosión','Trigger the blast'),text('Suelta la pieza. Mira cómo las azules caen y se juntan solas.','Drop the piece. Watch the blue gems fall into a new match.')]
+ ]
+ function say(title,body){
+  $('lessonLead').textContent=title
+  $('lessonNote').textContent=body
+ }
+ // Keep keyboard focus on the next action without taking it from Skip.
+ function cue(direction){
+  for(const button of keys.children){
+   const current=button.dataset.teach===direction
+   button.classList.toggle('cue',current)
+   if(current){
+    button.setAttribute('aria-current','step')
+    if(keys.contains(document.activeElement)&&document.activeElement.matches(':focus-visible'))button.focus({preventScroll:true})
+   }else button.removeAttribute('aria-current')
+  }
+ }
+ function showStep(){
+  const direction=steps[step]
+  $('lessonCount').textContent=(step+1)+' / 5'
+  $('lessonTrack').firstChild.style.width=(step*20)+'%'
+  say(...copy()[step])
+  cue(direction)
+  board.setAttribute('aria-label',copy()[step].join(' '))
+  paint()
+ }
+ function paint(){
+  const c=board.getContext('2d')
+  c.clearRect(0,0,800,700)
+  for(let y=0;y<7;y++)for(let x=0;x<8;x++){
+   c.fillStyle=(x+y)%2?'#241b4a':'#2e2458'
+   c.fillRect(x*100+2,y*100+2,96,96)
+  }
+  for(const row of gridDemo)for(const v of row)if(v){
+   c.globalAlpha=v.alpha??1
+   drawGem(c,v.x*100,v.y*100,v.k,v.power)
+  }
+  c.globalAlpha=1
+  if(!active)return
+  for(const {x,y,k} of active){
+   drawGem(c,x*100,y*100,k)
+  }
+ }
+ function fall(){
+  let d=0
+  while(active.every(({x,y})=>y+d<6&&!gridDemo[y+d+1][x]))d++
+  return d
+ }
+ function tween(ms,draw,done){
+  const start=performance.now(),id=token
+  function tick(now){
+   if(id!==token||!dialog.open)return
+   const t=calmEffects()?1:Math.min(1,Math.max(0,now-start)/ms)
+   draw(t);paint()
+   if(t===1)done()
+   else frame=requestAnimationFrame(tick)
+  }
+  frame=requestAnimationFrame(tick)
+ }
+ function settle(done){
+  const moves=[]
+  for(let x=0;x<8;x++){
+   let end=6
+   for(let y=6;y>=0;y--){
+    const v=gridDemo[y][x]
+    if(!v)continue
+    gridDemo[y][x]=null;gridDemo[end][x]=v
+    moves.push([v,y,end--])
+   }
+  }
+  tween(380,t=>{for(const [v,y,to] of moves)v.y=y+(to-y)*t*t},done)
+ }
+ function clearLine(combo){
+  const row=gridDemo[6]
+  let x=1
+  while(x<8&&row[x]?.k===row[1].k)x++
+  const line=Array.from({length:x-1},(_,i)=>49+i)
+  const hits=new Set(line),blasts=line.map(id=>row[id%8]).filter(v=>v.power)
+  applyPowers(gridDemo.map(r=>r.map(v=>v?.k??null)),blasts,hits)
+  const reward=lineRewards(line.length>=4?[line]:[],gridDemo.map(r=>r.map(v=>v?.k??null)))[0]
+  $('lessonFx').textContent=combo?'Combo ×2':blasts.length?text('¡Explosión!','Blast!'):text('¡Explosiva!','Blast gem!')
+  actionSound(combo?'turn':'lock')
+  tween(combo?720:460,t=>{
+   for(const id of hits)gridDemo[Math.floor(id/8)][id%8].alpha=1-t*t
+  },()=>{
+   for(const id of hits)gridDemo[Math.floor(id/8)][id%8]=null
+   if(reward)row[reward.x]={x:reward.x,y:6,k:reward.kind,power:reward.power}
+   settle(()=>{
+    $('lessonFx').textContent=''
+    if(combo){complete();return}
+    if(blasts.length){clearLine(true);return}
+    active=[1,4,0].map((k,y)=>({k,x:2,y}))
+    step=3;busy=false;showStep()
+    const inputs=queued
+    queued=[]
+    for(const input of inputs)act(input)
+   })
+  })
+ }
+ function act(key){
+  if(!dialog.open||step>=5)return
+  if(busy){
+   if(step===2&&key===steps[3+queued.length]){
+    queued.push(key)
+    cue(steps[3+queued.length])
+    say(text('¡Listo!', 'Got it!'),queued.length===1?
+     text('Moveré la pieza a la izquierda. Ya puedes pulsar Soltar.','I’ll move left. You can tap Drop now.'):
+     text('La pieza caerá en cuanto termine la explosión.','The piece will drop right after the blast.'))
+   }
+   return
+  }
+  if(key!==steps[step]){
+   say(text('Casi, prueba otra vez','Almost! Try again'),copy()[step][1]);return
+  }
+  enableAudio()
+  if(key==='drop'){
+   busy=true
+   cue(step===2?'left':null)
+   if(step===2){
+    say(text('¡Cuatro en línea!','Four in a row!'),text('Siguiente pieza: pulsa ← y después Soltar.','Next piece: tap ← and then Drop.'))
+   }else say(text('¡Mira las azules!','Watch the blues!'),text('Espera a que caigan para formar el combo.','Watch them fall into a combo.'))
+   const d=fall(),from=active.map(v=>v.y)
+   tween(240,t=>active.forEach((v,i)=>v.y=from[i]+d*t*t),()=>{
+    for(const v of active)gridDemo[v.y][v.x]=v
+    active=null;clearLine(false)
+   })
+   return
+  }
+  actionSound(key==='turn'?'turn':'move')
+  for(const v of active){
+   if(key==='turn'){v.x=5-v.y;v.y=1}
+   else v.x+=key==='right'?1:-1
+  }
+  step++;showStep()
+ }
+ function complete(){
+  step=5;busy=false
+  const paid=lessonPaid()||once
+  if(!paid)try{localStorage.setItem(gift,'1');once=lessonPaid()}catch{}
+  if(lessonPaid())shopBalance()
+  $('lessonGift').textContent=paid?text('✓ Premio ya recibido','✓ Reward already collected'):once?text('🐾 +5 huellas para la tienda','🐾 +5 paw prints for the shop'):text('No se pudo guardar el premio','Reward could not be saved')
+  say(text('¡Combo ×2!','Combo ×2!'),text('Las azules se juntaron solas. Esa segunda combinación vale el doble. Toca cada gema para conocer su poder.','The blues lined up on their own. That second match scores double. Tap each gem to see its power.'))
+  $('lessonTrack').firstChild.style.width='100%'
+  $('lessonCount').textContent='5 / 5'
+  $('lessonField').hidden=keys.hidden=true
+  $('lessonEnd').hidden=false
+  $('lessonSkip').textContent=text('Cerrar','Close')
+  $('lessonPowers').replaceChildren()
+  for(const [i,power] of ['burst','cross','color'].entries()){
+   const button=document.createElement('button'),icon=document.createElement('canvas')
+   icon.width=icon.height=100
+   drawGem(icon.getContext('2d'),0,0,[0,1,4][i],power)
+   button.append(icon,[text('4 · Explosiva','4 · Blast'),text('5 · Cruz','5 · Cross'),text('6+ · Color','6+ · Color')][i])
+   button.onclick=()=>{
+    for(const b of $('lessonPowers').children)b.setAttribute('aria-pressed',String(b===button))
+    $('lessonDetail').textContent=powerHints[power]
+   }
+   $('lessonPowers').append(button)
+  }
+  $('lessonPowers').firstChild.click()
+  $('lessonMap').hidden=state==='paused'
+  $('lessonMap').textContent=text('Descubre Aventura · Isla Rubí','Discover Adventure · Ruby Island')
+  if(!totalStars()){
+   const goal=document.createElement('small')
+   goal.textContent=missions[0].goal
+   $('lessonMap').append(goal)
+  }
+  $('lessonPlay').textContent=route?text('Jugar en Clásico','Play Classic'):text('Volver a la guía','Back to guide')
+  if(route&&localStoragePending()){
+   const goal=document.createElement('small')
+   goal.textContent=text('Primer objetivo · Consigue 30 puntos','First goal · Score 30 points')
+   $('lessonPlay').append(goal)
+  }
+  $('lessonEnd').scrollIntoView({block:'nearest'})
+  $('lessonPowers').firstChild.focus({preventScroll:true})
+ }
+ function close(destination){
+  if(!dialog.open)return
+  token++;cancelAnimationFrame(frame)
+  dialog.close()
+  board.width=0;active=gridDemo=null
+  $('lessonPowers').replaceChildren()
+  route=null
+  if(destination&&state!=='paused'){
+   if(destination==='adventure'&&$('welcome').hidden)showPanel('welcome')
+   $(destination).click()
+  }
+ }
+ function localStoragePending(){
+  try{return localStorage.getItem('gemita.lesson.firstClassic.v1')==='pending'}catch{return false}
+ }
+ function open(target){
+  if(dialog.open)return
+  queued=[]
+  if(first&&!returning())try{localStorage.setItem('gemita.lesson.firstClassic.v1','pending')}catch{}
+  first=false
+  try{localStorage.setItem(seen,'1')}catch{}
+  route=target;busy=false;step=0;token++
+  board.width=800;board.height=700
+  gridDemo=Array.from({length:7},()=>Array(8).fill(null))
+  for(const [x,y,k] of [[0,6,4],[1,6,0],[2,6,0],[3,6,0],[2,5,2],[2,4,1],[3,5,0],[3,4,3],[3,3,1]])gridDemo[y][x]={x,y,k}
+  active=[2,3,0].map((k,y)=>({k,x:4,y}))
+  $('lessonTitle').textContent=text('Aprende con Coco','Learn with Coco')
+  $('lessonSkip').textContent=text('Saltar','Skip')
+  $('lessonEnd').hidden=true
+  $('lessonField').hidden=keys.hidden=false
+  $('lessonFx').textContent=''
+  const labels=[text('Izquierda','Left'),text('Girar','Rotate'),text('Derecha','Right'),text('Soltar','Drop')]
+  Array.from(keys.children).forEach((b,i)=>b.setAttribute('aria-label',labels[i]))
+  keys.lastElementChild.textContent='↓ '+labels[3]
+  dialog.showModal();dialog.scrollTop=0;showStep()
+  keys.querySelector('.cue').focus({preventScroll:true})
+ }
+ $('lessonMap').onclick=()=>close('adventure')
+ $('lessonPlay').onclick=()=>close(route?'start':null)
+ $('lessonSkip').onclick=()=>close(step===5?null:route)
+ dialog.oncancel=e=>{e.preventDefault();close(null)}
+ keys.onclick=e=>{if(e.target.dataset.teach)act(e.target.dataset.teach)}
+ // Space drops a piece. Suppress the focused button's native click on release.
+ dialog.onkeyup=e=>{
+  if(e.key===' '&&keys.contains(e.target))e.preventDefault()
+ }
+ dialog.onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='Enter'&&e.repeat&&keys.contains(e.target)){e.preventDefault();return}
+  const key={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'turn',x:'turn',X:'turn',' ':'drop'}[e.key]
+  if(key&&step<5&&!(e.key===' '&&e.target===$('lessonSkip'))){e.preventDefault();e.stopPropagation();if(!e.repeat)act(key)}
+ }
+ $('learnCoco').onclick=()=>open(null)
+ for(const name of ['start','adventure'])$(name).addEventListener('click',event=>{
+  if($('home').hidden||$('welcome').hidden||state==='paused'||questRun)return
+  if(first&&!returning()){
+   event.stopImmediatePropagation();open(name);return
+  }
+  first=false
+ },true)
+ window.addEventListener('storage',e=>{if(e.key===gift)shopBalance()})
+})()
+
+requestAnimationFrame(()=>document.documentElement.classList.remove('gemBoot'))
+
+;installFirstMinutes()
+;(()=>{
+ const box=$('practice'),canvas=$('drillGrid'),news=$('drillNews'),keys=$('drillKeys'),again=$('drillReset')
+ const text=earlyText
+ let duo,field,shape,left,busy,delay,origin,round=0
+ const buttons=[...keys.querySelectorAll('button')]
+ const blank=()=>Array(6).fill(null)
+ function fitsAt(x,cells,y=0){
+  return cells.every(([a,b])=>x+a>=0&&x+a<6&&field[y+b]?.[x+a]===null)
+ }
+ function landingRow(){
+  let y=0
+  while(fitsAt(left,shape,y+1))y++
+  return y
+ }
+ function paint(){
+  const c=canvas.getContext('2d')
+  c.clearRect(0,0,600,600)
+  for(let y=0;y<6;y++)for(let x=0;x<6;x++){
+   c.fillStyle=(x+y)%2?'#ffffff0a':'#ffffff14'
+   c.fillRect(x*100+2,y*100+2,96,96)
+   if(field[y][x]!=null)drawGem(c,x*100,y*100,field[y][x])
+  }
+  if(!shape)return
+  for(const [a,b,k] of shape){
+   drawGem(c,(left+a)*100,b*100,k)
+  }
+  canvas.setAttribute('aria-label',text('Tablero de práctica. ','Practice board. ')+news.textContent)
+ }
+ function guide(){
+  const x=duo?[2,1,3][round]:2
+  const correct=duo?shape[0][1]===shape[1][1]:shape.some(([a,b,k])=>a===0&&b===0&&k===2)
+  news.textContent=!correct?text('Gira la pieza ↻','Rotate the piece ↻'):
+   left<x?text('Muévela a la derecha →','Move right →'):
+   left>x?text('Muévela a la izquierda ←','Move left ←'):text('¡Encaja! Pulsa Soltar.','It fits! Press Drop.')
+  paint()
+ }
+ function setup(){
+  clearTimeout(delay)
+  busy=false;left=1;field=Array.from({length:6},blank)
+  if(duo){
+   const gap=[2,1,3][round]
+   field[5]=[1,2,3,4,1,2]
+   field[5][gap-1]=0
+   field[5][gap]=field[5][gap+1]=null
+   shape=[[0,0,0],[0,1,0]]
+  }else{
+   field[5]=[1,1,null,null,0,null]
+   shape=[[0,1,2],[1,1,1],[2,1,0],[2,0,0]]
+  }
+  keys.hidden=false;again.hidden=true
+  $('drillTitle').textContent=duo?text('Dos gemas','Two gems')+' · '+(round+1)+'/3':text('Cascada con Coco','Cascade with Coco')
+  $('drillGoal').textContent=duo?text('Rellena el hueco con la pieza corta.','Fill the gap with the short piece.'):text('Une las rosas para que caiga la azul y formes otra fila de tres.','Match the pink gems so the blue one falls into a second match.')
+  guide()
+  buttons[1].focus({preventScroll:true})
+ }
+ function finish(ok){
+  news.textContent=!ok?text('Prueba otro giro.','Try another turn.'):
+   duo?text('¡Hueco resuelto!','Gap filled!'):text('¡Cascada ×2! Dos grupos en una jugada.','Cascade ×2! Two matches in one move.')
+  canvas.setAttribute('aria-label',news.textContent)
+  again.textContent=duo&&ok&&round<2?text('Siguiente hueco','Next gap'):text('↻ Reintentar','↻ Retry')
+  again.onclick=()=>{if(ok&&duo)round=(round+1)%3;setup()}
+  again.hidden=false;again.focus({preventScroll:true})
+ }
+ function settle(n){
+  // Both exercises use only horizontal triples and full rows.
+  const row=field[5],hits=new Set()
+  if(row.every(k=>k!==null))row.forEach((_,x)=>hits.add(x))
+  for(let x=0;x<4;x++)if(row[x]!==null&&row[x]===row[x+1]&&row[x]===row[x+2])
+   for(let j=x;j<x+3;j++)hits.add(j)
+  if(!hits.size){finish(n===(duo?1:2));return}
+  news.textContent=text('Grupo ','Match ')+(n+1)+' · '+hits.size+text(' gemas',' gems')
+  delay=setTimeout(()=>{
+   for(const x of hits)row[x]=null
+   for(let x=0;x<6;x++){
+    const col=field.map(r=>r[x]).filter(v=>v!==null)
+    field.forEach((r,y)=>r[x]=col[y+col.length-6]??null)
+   }
+   paint();settle(n+1)
+  },calmEffects()?200:580)
+ }
+ function act(key){
+  if(busy||!box.open)return
+  if(key===' '){
+   busy=true;keys.hidden=true
+   const y=landingRow()
+   for(const [a,b,k] of shape)field[y+b][left+a]=k
+   shape=null;paint();settle(0);return
+  }
+  if(key==='ArrowUp'){
+   const h=Math.max(...shape.map(v=>v[1]))
+   const turned=shape.map(([x,y,k])=>[h-y,x,k])
+   left=Math.min(left,5-h);shape=turned
+  }else{
+   const x=left+(key==='ArrowLeft'?-1:1)
+   if(fitsAt(x,shape))left=x
+  }
+  guide()
+ }
+ function open(short,button){
+  if(box.open)return
+  duo=short;origin=button;round=0
+  canvas.width=canvas.height=600
+  $('drillClose').setAttribute('aria-label',text('Cerrar práctica','Close practice'))
+  $('drillNote').textContent=text('Sin límite de tiempo. No afecta a tus marcas ni premios.','No time limit. Scores and rewards stay unchanged.')
+  buttons[3].textContent=text('Soltar','Drop')
+  buttons.forEach((b,i)=>b.setAttribute('aria-label',text(['Izquierda','Girar','Derecha','Soltar'][i],['Left','Rotate','Right','Drop'][i])))
+  box.showModal();setup();box.scrollTop=0
+ }
+ buttons.forEach(b=>b.onclick=()=>act(b.dataset.move))
+ $('chainLab').onclick=e=>open(false,e.currentTarget)
+ $('duoLab').onclick=e=>open(true,e.currentTarget)
+ $('drillClose').onclick=()=>box.close()
+ box.addEventListener('keydown',e=>{
+  if(busy||e.target===$('drillClose')||!buttons.some(b=>b.dataset.move===e.key))return
+  e.preventDefault();e.stopPropagation()
+  if(!e.repeat)act(e.key)
+ })
+ box.addEventListener('close',()=>{
+  clearTimeout(delay);canvas.width=canvas.height=0
+  shape=field=null
+  origin?.focus({preventScroll:true})
+ })
+})()
+
+;// The existing play records and mission stars are authoritative. Never credit the wallet here.
+const roomKey='gemita.room.v1.',room=$('cocoRoom')
+let roomStats,roomDay,roomPose='stand',roomPlace='sky',photoGeneration=0
+const roomText=earlyText
+function companionStats(){
+ const today=dayNumber()
+ if(!companionDirty&&roomDay===today&&roomStats)return roomStats
+ const days=new Set()
+ let combo=false,caught=false
+ for(const run of dailyRuns.values()){
+  if(run.day>today)continue
+  if(run.pieces)days.add(run.day)
+  if(run.combo)combo=true
+  if(run.caught)caught=true
+ }
+ const visits=days.size,missionsWon=stars.filter(Boolean).length
+ const bond=visits+missionsWon,stage=bond>=10?2:bond>=3?1:0
+ roomDay=today;companionDirty=false
+ return roomStats={visits,combo,caught,bond,stage,missionsWon,returned:visits>Number(days.has(today))}
+}
+function roomRead(key){
+ try{return localStorage.getItem(roomKey+key)}catch{return null}
+}
+function roomSave(key,value){
+ try{
+  localStorage.setItem(roomKey+key,value)
+  if(roomRead(key)===value)return true
+ }catch{}
+ $('roomNotice').textContent=roomText('No se pudo guardar la elección.','Could not save your choice.')
+ return false
+}
+function refreshCompanion(){
+ if(!companionReady)return
+ const {visits,returned}=companionStats()
+ $('visitCoco').textContent=(returned?roomText('¡Has vuelto! · ','Welcome back! · '):'')+roomText('Rincón de Coco','Coco’s corner')+' · '+Math.min(7,visits)+'/7'
+ if(room.open)renderRoom()
+}
+function memoryTiles(s){
+ const t=roomText
+ return [
+  [!!stars[0],'◆',t('Foto en Rubí','Ruby photo'),t('Completa la primera misión de Rubí.','Finish the first Ruby mission.')],
+  [s.visits>=2,'♥',t('Marco rosa','Rose frame'),t('Juega en dos días distintos.','Play on two different days.')],
+  [s.combo,'×2',t('En cadena','Cascade'),t('Haz una cascada en una partida.','Make a cascade in a game.')],
+  [s.caught,'🐾',t('¡Pillada!','Caught!'),t('Atrapa a Coco una vez.','Catch Coco once.')],
+  [chestWon(0),'★',t('Tesoro de Rubí','Ruby treasure'),t('Completa las diez misiones de Rubí.','Complete all ten Ruby missions.')],
+  [s.visits>=7,'✦',t('Siete días','Seven days'),t('Juega en siete días diferentes.','Play on seven different days.')]
+ ]
+}
+function selectRoom(id,items,value){
+ const select=$(id)
+ select.replaceChildren(...items.map(([v,label])=>new Option(label,v)))
+ select.value=items.some(i=>i[0]===value)?value:items[0][0]
+ return select.value
+}
+function renderPet(celebrate=false){
+ if(!room.open)return
+ const host=$('roomPet'),s=companionStats()
+ const fallback=()=>{
+  if(!room.open)return
+  const img=new Image()
+  img.src='coco-'+wear+'.webp';img.alt='Coco'
+  host.replaceChildren(img)
+ }
+ const model=window.cocoModel
+ const seated=roomPose==='sit'
+ if(!model||model.failed||!model.show({host,dress:inventory.dress||'plain',hat:wear,prop:inventory.prop||'empty',
+   angle:roomPose==='front'?0:326,seated,spin:celebrate&&s.stage===2&&!calmEffects(),reduced:calmEffects(),done:()=>{},fallback}))fallback()
+ if(celebrate&&s.stage===0&&!calmEffects())animateUI(host,[{opacity:.55},{opacity:1}],330)
+ if(celebrate&&s.stage===1&&!calmEffects())animateUI(host,[{transform:'translateY(0)'},{transform:'translateY(-7px)'},{transform:'none'}],420)
+}
+function renderRoom(){
+ const t=roomText,s=companionStats(),count=Math.min(7,s.visits)
+ const prize=roomRead('chest')
+ $('roomTitle').textContent=t('Rincón de Coco','Coco’s corner')
+ $('leaveRoom').setAttribute('aria-label',t('Cerrar','Close'))
+ $('bondStage').textContent=['♡ '+t('Conocidas','New pals'),'♥ '+t('Amigas','Friends'),'✦ '+t('Inseparables','Best friends')][s.stage]
+ $('roomHello').textContent=calmEffects()&&s.stage?t('¡Me alegra verte de nuevo!','So glad you are back!'):[s.returned?t('¡Qué bien que hayas vuelto!','So glad you came back!'):t('¡Hola! Soy Coco.','Hi! I’m Coco.'),t('¡Un salto de alegría por ti!','A happy hop for you!'),t('¡Mi mejor pirueta para ti!','My best spin for you!')][s.stage]
+ const goal=s.stage?10:3
+ $('bondMeter').max=goal;$('bondMeter').value=Math.min(goal,s.bond)
+ $('bondMeter').setAttribute('aria-label',$('bondStage').textContent)
+ $('bondTip').textContent=Math.min(s.bond,goal)+'/'+goal+' · '+t('Un punto por día jugado y por misión distinta superada.','One point per day played and per unique mission cleared.')
+ $('poseText').textContent=t('Pose','Pose')
+ $('placeText').textContent=t('Escenario','Scene')
+ roomPose=selectRoom('roomPose',[['stand',t('De pie','Standing')],['sit',t('Sentada','Sitting')],['front',t('De frente','Facing you')]],roomRead('pose'))
+ const scenes=[['sky',t('Cielo','Sky')],['reef',t('Arrecife','Reef')]]
+ if(s.combo)scenes.push(['dusk',t('Ocaso','Dusk')])
+ if(s.caught)scenes.push(['grove',t('Bosque','Grove')])
+ if(chestWon(0))scenes.push(['ice',t('Hielo','Ice')])
+ if(s.visits>=7&&prize)scenes.push(prize==='moon'?['night',t('Luna','Moon')]:['desert',t('Sol','Sun')])
+ if(inventory.scene&&inventory.scene!=='auto'&&$(inventory.scene)&&!scenes.some(([id])=>id===inventory.scene))scenes.push([inventory.scene,t('Equipado','Equipped')])
+ roomPlace=selectRoom('roomPlace',scenes,roomRead('place'))
+ fitBackground($('roomScene'),{id:roomPlace})
+ $('roomCard').classList.toggle('rose',s.visits>=2)
+ $('roomToken').textContent=(s.visits>=7&&prize?(prize==='moon'?'☾':'☀'):'')+'★'.repeat(openedChests().length)
+ $('returnTitle').textContent=t('Cofre de siete días','Seven-day chest')+' · '+count+'/7'
+ $('visitDays').replaceChildren(...Array.from({length:7},(_,i)=>{
+  const cell=document.createElement('span')
+  cell.textContent=i<count?'✓':i===6?'♛':String(i+1)
+  cell.classList.toggle('visited',i<count)
+  cell.setAttribute('aria-label',t('Día ','Day ')+(i+1)+(i<count?t(' conseguido',' earned'):''))
+  return cell
+ }))
+ $('returnTip').textContent=count===7?(prize?t('Cofre abierto. Tu escenario está en el selector.','Chest opened. Choose your scene above.'):t('Elige un escenario permanente. Solo puedes elegir uno.','Choose one permanent scene. You can pick only one.')):t('Coloca una pieza al día. No tienen que ser días seguidos. Al volver ganas el marco rosa.','Place one piece per day. Days need not be consecutive. Return to earn the rose frame.')
+ $('chestChoices').hidden=count<7||!!prize
+ $('roomMoon').textContent=t('☾ Luna','☾ Moon')
+ $('roomSun').textContent=t('☀ Sol','☀ Sun')
+ const tiles=memoryTiles(s)
+ $('albumTitle').textContent=t('Recuerdos','Memories')+' · '+tiles.filter(a=>a[0]).length+'/6'
+ $('roomAlbum').replaceChildren(...tiles.map(([ok,icon,title,why],i)=>{
+  const b=document.createElement('button')
+  b.className=ok?'earned':'locked'
+  b.textContent=(ok?icon:'◇')+' '+title
+  b.setAttribute('aria-label',title+(ok?t(', conseguido',', earned'):t(', por conseguir',', locked')))
+  b.onclick=()=>showMemory(i,ok,title,why)
+  return b
+ }))
+}
+function closeMemory(){
+ photoGeneration++
+ $('memoryDetail').hidden=true
+ $('rubyPhoto').removeAttribute('src');$('rubyPhoto').hidden=true
+}
+async function showMemory(i,ok,title,why){
+ closeMemory()
+ const token=photoGeneration,t=roomText
+ $('memoryDetail').hidden=false
+ $('hideMemory').setAttribute('aria-label',t('Cerrar recuerdo','Close memory'))
+ const gifts=['',t('Marco rosa','Rose frame'),t('Escenario Ocaso','Dusk scene'),t('Escenario Bosque','Grove scene'),t('Escenario Hielo','Ice scene'),t('Cofre de elección','Choice chest')]
+ $('memoryWhy').textContent=title+' · '+why+(ok?' ✓':'')+(gifts[i]?' · '+gifts[i]:'')
+ $('memoryDetail').scrollIntoView({block:'nearest'})
+ if(!ok||i!==0)return
+ const image=$('rubyPhoto')
+ image.alt=t('Coco en Isla Rubí','Coco on Ruby Island')
+ image.hidden=false
+ image.src='coco-'+wear+'.webp'
+ try{
+  const src=await rubyPortrait()
+  if(token===photoGeneration)image.src=src
+ }catch{
+  if(token===photoGeneration)$('roomNotice').textContent=t('Vista previa. No se pudo guardar la foto local.','Preview only. Could not save the local photo.')
+ }
+ if(token===photoGeneration)$('memoryDetail').scrollIntoView({block:'nearest'})
+}
+// Keep the photo outside the quota used for saves. add() never replaces another tab's first photo.
+async function rubyPortrait(){
+ const db=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('gemita.memories',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('photos')
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+ })
+ const get=()=>new Promise((resolve,reject)=>{
+  const req=db.transaction('photos').objectStore('photos').get('ruby')
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
+ })
+ try{
+  const prior=await get()
+  if(prior)return prior
+  const dog=new Image();dog.src='coco-'+wear+'.webp';await dog.decode()
+  const c=document.createElement('canvas');c.width=480;c.height=380
+  const g=c.getContext('2d'),sky=g.createLinearGradient(0,0,0,380)
+  sky.addColorStop(0,'#812568');sky.addColorStop(.58,'#ffb075');sky.addColorStop(.59,'#16baba');sky.addColorStop(1,'#064871')
+  g.fillStyle=sky;g.fillRect(0,0,480,380)
+  g.fillStyle='#ffedba';g.beginPath();g.arc(362,125,54,0,7);g.fill()
+  g.fillStyle='#ffcf91';g.beginPath();g.ellipse(240,323,218,40,0,0,7);g.fill()
+  g.drawImage(dog,96,12,288,322)
+  drawGem(g,22,248,0);drawGem(g,360,264,0)
+  g.fillStyle='#fff';g.font='bold 25px system-ui';g.fillText('COCO  /  RUBÍ',20,39)
+  const data=c.toDataURL('image/webp',.9)
+  c.width=0
+  await new Promise(resolve=>{
+   const tx=db.transaction('photos','readwrite')
+   tx.oncomplete=tx.onabort=resolve
+   tx.objectStore('photos').add(data,'ruby')
+  })
+  const saved=await get()
+  if(!saved)throw Error('photo')
+  return saved
+ }finally{db.close()}
+}
+async function chooseRoomPrize(choice){
+ if(!navigator.locks){$('roomNotice').textContent=roomText('Guardado no disponible.','Saving unavailable.');return}
+ try{
+  await navigator.locks.request(roomKey+'chest',()=>{
+   if(companionStats().visits<7||localStorage.getItem(roomKey+'chest')!==null)return
+   if(roomSave('chest',choice))roomSave('place',choice==='moon'?'night':'desert')
+  })
+  renderRoom()
+ }catch{progressWarning()}
+}
+$('roomMoon').onclick=()=>chooseRoomPrize('moon')
+$('roomSun').onclick=()=>chooseRoomPrize('sun')
+$('roomPose').onchange=e=>{if(roomSave('pose',e.target.value)){roomPose=e.target.value;renderPet()}}
+$('roomPlace').onchange=e=>{if(roomSave('place',e.target.value))renderRoom()}
+$('visitCoco').onclick=()=>{
+ $('roomNotice').textContent='';companionDirty=true
+ renderRoom();room.showModal();room.scrollTop=0;renderPet(true)
+}
+$('hideMemory').onclick=closeMemory
+$('leaveRoom').onclick=()=>room.close()
+room.addEventListener('close',()=>{
+ if(room.open)return
+ closeMemory();window.cocoModel?.show(null)
+ $('roomPet').replaceChildren()
+ $('roomScene').replaceChildren()
+ delete $('roomScene').dataset.scene
+})
+window.addEventListener('coco-ready',()=>renderPet(true))
+window.addEventListener('storage',e=>{
+ if(e.key===null||[dailyPrefix,starPrefix,roomKey].some(k=>e.key.startsWith(k))){
+  companionDirty=true
+  if(!$('daily').hidden)refreshCompanion()
+ }
+})
+companionReady=true
+refreshCompanion()
+
+;// Preview on a separate miniature. Never run the purchase path from here.
+function closeTryPower(){
+ $('tryPower').setAttribute('aria-expanded','false')
+ $('trialBoard').hidden=true
+ $('trialBoard').replaceChildren()
+}
+function renderTryPower(){
+ closeTryPower()
+ $('tryPower').hidden=powerPlaying
+ $('tryPower').disabled=powerBusy
+ $('tryPower').textContent=earlyText('▶ Ver ejemplo gratis','▶ Free preview')
+ $('scout').hidden=!powerPlaying
+ $('scout').disabled=powerBusy||!eligiblePower()
+ $('scout').textContent=earlyText('✧ Exploradora · Pista gratis (asistida)','✧ Scout · Free hint (assisted)')
+}
+$('tryPower').onclick=()=>{
+ if(powerPlaying||powerBusy)return
+ const demo=$('trialBoard')
+ if(!demo.hidden){closeTryPower();return}
+ demo.hidden=false
+ $('tryPower').setAttribute('aria-expanded','true')
+ demo.setAttribute('aria-label',$('powerEffect').textContent)
+ for(let y=0;y<3;y++)for(let x=0;x<5;x++){
+  const tile=document.createElement('span')
+  tile.textContent='◆'
+  tile.className=(y===1||(!powerIndexUI&&x===2))?'trialHit':''
+  demo.append(tile)
+ }
+}
+// Only suggest an unobstructed horizontal slide followed by a hard drop.
+// No random draws, rotation, points or changes to the live board.
+function scoutPlan(){
+ let best=null
+ for(const sign of [1,-1]){
+  for(let x=piece.x;x>=0&&x<8&&fits(x,piece.y);x+=sign){
+   let y=piece.y
+   while(fits(x,y+1))y++
+   const board=grid.map(row=>row.slice()),hits=new Set()
+   const cells=piece.cells.map(([a,b,k])=>[x+a,y+b,k])
+   for(const [a,b,k] of cells)board[b][a]=k
+   for(const [a,b,k] of cells){
+    if(k>=STONE)continue
+    for(const [dx,dy] of [[1,0],[0,1],[1,1],[-1,1]]){
+     const line=[b*8+a]
+     for(const d of [1,-1]){
+      for(let i=1;board[b+dy*i*d]?.[a+dx*i*d]===k;i++)line.push((b+dy*i*d)*8+a+dx*i*d)
+     }
+     if(line.length>=3)line.forEach(n=>hits.add(n))
+    }
+   }
+   if(hits.size&&(!best||hits.size>best.hits.size||hits.size===best.hits.size&&Math.abs(x-piece.x)<Math.abs(best.delta)))
+    best={cells,hits,delta:x-piece.x}
+  }
+ }
+ return best
+}
+$('scout').onclick=()=>{
+ if(!powerPlaying||powerBusy||!boxPower.open||!eligiblePower()||state!=='paused'||!piece||!$('home').hidden)return
+ const t=earlyText,plan=scoutPlan()
+ if(!plan){$('powerStatus').textContent=t('No veo un trío sin girar. Conservas tu ayuda.','No match without rotating. Your assist is still available.');return}
+ if(savingBlocked||secondaryRun||!tabRevision||diskRevision!==tabRevision){progressWarning();return}
+ const prior=questRun.helper
+ questRun.helper=2
+ checkpoint()
+ let valid=false
+ try{valid=tabRevision===diskRevision&&localStorage.getItem(sessionKey)===tabRevision&&JSON.parse(tabRevision).mission.helper===2}catch{}
+ if(!valid){questRun.helper=prior;progressWarning();return}
+ powerRender()
+ $('powerOK').disabled=true
+ $('goldChoice').disabled=$('airChoice').disabled=true
+ const c=powerMap.getContext('2d')
+ for(const [x,y,k] of plan.cells)drawGem(c,x*100,y*100,k)
+ c.strokeStyle='#fffb8c';c.lineWidth=8
+ for(const n of plan.hits)c.strokeRect(n%8*100+5,Math.floor(n/8)*100+5,90,90)
+ const direction=plan.delta===0?'':Math.abs(plan.delta)+(plan.delta<0?' ← ':' → ')+ ' · '
+ const hint=direction+t('Soltar sin girar','Drop without rotating')
+ $('powerStatus').textContent=hint
+ $('powerMap').setAttribute('aria-label',hint)
+ $('scout').textContent=t('✓ Exploradora · Partida asistida','✓ Scout · Assisted game')
+ $('powerEffect').textContent=t('Cierra y sigue las flechas.','Close and follow the arrows.')
+ $('powerRules').textContent=t('Las gemas marcadas forman una combinación.','The highlighted gems make a match.')
+ $('powerClose').focus({preventScroll:true})
+}
+
+;(()=>{
+ const sync=()=>document.body.classList.toggle('rubyHome',!$('home').hidden&&!$('welcome').hidden)
+ const observer=new MutationObserver(sync)
+ for(const id of ['home','welcome'])observer.observe($(id),{attributes:true,attributeFilter:['hidden']})
+ sync()
+})()
+
+;;(function simpleMenu(){
+ const top=document.createElement('div'),info=document.createElement('button')
+ top.id='rubyTop'
+ info.id='rubyInfo'
+ info.textContent='ⓘ Info'
+ info.onclick=()=>$('help').click()
+ const best=$('homeBest').parentElement
+ top.append(info,$('preferencesButton'))
+ $('welcome').prepend(top)
+ best.id='rubyBest'
+ $('gemLang').before(best,$('difficulty'))
+ const links=document.createElement('div')
+ links.id='rubyLinks'
+ const language=document.createElement('button')
+ language.id='rubyLanguage';language.onclick=()=>{$('preferencesButton').click();if($('languageChoices').hidden)$('gemLang').click()}
+ links.append(language)
+ $('welcome').append(links)
+ for(const id of ['adventure','dailyButton','shopButton']){
+  const btn=$(id),label=document.createElement('span')
+  label.className='shortName'
+  btn.append(label)
+  for(const node of [...btn.childNodes])if(node.nodeType===3)node.remove()
+ }
+ function localize(){
+  $('adventure').querySelector('.shortName').textContent=earlyText('Aventura','Adventure')
+  $('dailyButton').querySelector('.shortName').textContent=earlyText('Desafíos','Challenges')
+  $('shopButton').querySelector('.shortName').textContent=earlyText('Tienda','Shop')
+  info.setAttribute('aria-label',earlyText('Cómo jugar','How to play'))
+  language.textContent='🌐 '+languages[uiLanguage];info.textContent='ⓘ '+earlyText('Info','Info')
+  language.setAttribute('aria-label',earlyText('Idioma','Language'))
+  if(!$('start').classList.contains('resumeGame'))$('start').textContent=earlyText('▶ Jugar','▶ Play')
+ }
+ localize()
+ window.addEventListener('gem-language',localize)
+})()
+
+;;(function mixer(){
+ const controls=[]
+ function labels(){
+  for(const [caption,es,en] of controls)caption.textContent=earlyText(es,en)
+ }
+ for(const [type,es,en] of [['music','Volumen de música','Music volume'],['effects','Volumen de efectos','Effects volume']]){
+  const label=document.createElement('label'),caption=document.createElement('span'),slider=document.createElement('input'),value=document.createElement('output')
+  label.className='rubyMixer'
+  slider.id='mix'+type
+  slider.type='range'
+  slider.min=0;slider.max=100;slider.step=1
+  slider.value=rubyMix[type]
+  value.textContent=slider.value+'%'
+  slider.oninput=()=>{
+   rubyMix[type]=Number(slider.value)
+   value.textContent=slider.value+'%'
+   if(volume)volume.gain.setTargetAtTime(muted?0:.32*rubyMix.effects/100,audio.currentTime,.015)
+   if(musicBus)musicBus.gain.setTargetAtTime(.32*.42*rubyMix.music/100,audio.currentTime,.015)
+  }
+  slider.onchange=()=>{try{localStorage.setItem('gemitas.mix.'+type,slider.value)}catch{}}
+  label.append(caption,value,slider)
+  $(type==='music'?'track':'effects').after(label)
+  controls.push([caption,es,en])
+ }
+ labels()
+ window.addEventListener('gem-language',labels)
+})()

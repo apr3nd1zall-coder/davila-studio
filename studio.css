@@ -2,3 +2,21 @@
 @media(max-width:760px){.hero{grid-template-columns:1fr;gap:25px;padding:36px 0 44px}.copy{padding:0;text-align:center}.copy>*{margin-left:auto;margin-right:auto}.copy .kicker{justify-content:center}.art{width:min(97%,410px);margin:auto}.phone{border-width:3px}.orbit{box-shadow:0 0 0 16px #cf91fa10}.gameLink{display:none}h1{font-size:min(18vw,91px);margin:9px auto 27px}.copy p{margin-bottom:20px;font-size:18px}.cta{padding:11px 26px;font-size:20px}.brand{font-size:19px;gap:6px}.brand svg{width:24px}nav,footer{font-size:14px;min-height:66px;gap:14px}small{font-size:13px}body{background:radial-gradient(ellipse 105% 460px at 60% 470px,#623ca2,transparent)}.shots{grid-template-columns:1fr 1fr;gap:22px 12px}figcaption{font-size:14px;margin:8px 0}.gallery,.contact{padding:42px 0}.contact{display:block}.contact p{margin-bottom:18px}footer{flex-wrap:wrap;padding:26px 0}.lang{padding:3px 8px}footer .brand{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cta{transition:none}}
 main{overflow:clip}h1{letter-spacing:-.043em;font-weight:900;-webkit-text-stroke:0}h1 span{-webkit-text-stroke:0}@media(max-width:760px){h1{font-size:min(17vw,89px)}}
+nav,footer{flex-wrap:wrap;padding-block:12px}
+.brand{margin:0;margin-inline-end:auto}
+.picker{position:relative;z-index:20}
+.picker summary{list-style:none;padding:9px 14px;cursor:pointer;border:1px solid #fff5;border-radius:20px}
+.picker div{position:absolute;inset-inline-end:0;top:calc(100% + 6px);background:#28174c;padding:8px;min-width:160px;border-radius:18px;border:1px solid #fff3;box-shadow:0 12px 25px #10001b88;max-height:70vh;overflow:auto}
+.picker a{display:block;padding:10px 15px;border-radius:12px}
+.picker a:hover,.picker a[aria-current]{background:#503277;color:#80ffe4}
+.legal{max-width:780px;padding-block:52px;overflow-wrap:anywhere;line-height:1.75;font-size:18px}
+.legal h1{font-size:clamp(2rem,6vw,3rem);line-height:1.25;color:white;transform:none;letter-spacing:normal;text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor}
+.legal h2{font-size:1.36rem;letter-spacing:normal;line-height:1.45;margin:1.6em 0 .45em}
+.legal aside{padding:1.2em;background:#ffffff0d;border-radius:16px;border:1px solid #ffffff20}
+.legal aside h2{margin-top:0}
+.legal a{color:#7dffe3;text-decoration:underline;text-underline-offset:3px;unicode-bidi:isolate}
+:lang(ar),:lang(hi){letter-spacing:normal}
+:lang(ar) .kicker,:lang(hi) .kicker{letter-spacing:normal}
+.contact a,figcaption,.copy{overflow-wrap:anywhere}
+@media(max-width:480px){nav.wrap{gap:7px;justify-content:space-between}nav.wrap .brand{width:100%}.picker summary{font-size:14px}footer.wrap{gap:12px}.legal{font-size:16px}.shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
