@@ -19,5 +19,5 @@
 <label>What would you change? Leave out personal details.<textarea maxlength=350 rows=3></textarea></label>
 <button>Prepare answers</button><output></output><a hidden id=send>Open email to send</a>
 <small>We receive your answers and email address only if you send the email. You can also share the answers privately in the community.</small></form></details>
-<footer><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="qr.png">QR · Gemitas</a></footer>
+<footer><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="qr-en.png">QR · Gemitas</a></footer>
 <script>document.querySelector('form').onsubmit=e=>{e.preventDefault();const body=[...document.querySelectorAll('select,textarea')].map(f=>f.parentNode.firstChild.textContent+' '+f.value).join('\n');document.querySelector('output').textContent=body;const link=document.getElementById('send');link.href='mailto:leondevalladares@gmail.com?subject=Gemitas%20feedback&body='+encodeURIComponent(body);link.hidden=false}</script></html>
